@@ -596,13 +596,10 @@ function setupWorldPlay() {
   const w = G.world, W = G.walk;
   G.pHp = 100; G.deadT = 0; G.drive = null; G.roadC = null;
   G.roads.clear(); G.cars.clear(); G.cars.setTraffic(Number(S.traffic) || 0);
-  if (w.tilesStatus === 'ok') fetchRoads(); else G.roads.buildSynthetic(G.cityMode ? CROADS : {});
-  // two parked cars in front of the player
-  const f = { x: Math.sin(W.yaw), z: Math.cos(W.yaw) }, r = { x: f.z, z: -f.x };
-  [['police', 9, 2.5], ['m3', 15, -2.5]].forEach(([k, d, l], i) => {
-    const x = W.pos.x + f.x * d + r.x * l, z = W.pos.z + f.z * d + r.z * l, c = G.cars.spawn(k, x, z, Math.atan2(r.x, r.z) + (i ? Math.PI : 0), 0);
-    if (c) c.pos.y = walkGround(x, z, W.pos.y);
-  });
+  G.roadCarsSpawned = false;
+  if (w.tilesStatus === 'ok') fetchRoads();
+  else if (G.cityMode) G.roads.buildSynthetic(CROADS);
+  else { G.roads.clear(); G.hud.msg('Real highway traffic needs the real 3D map and online road data', 'warn', 3.5); }
   G.zombies.setCount(zombiesOn() ? (touchUI ? 5 : 9) : 0); G.zombies.clear(); G.zombies.kills = 0;
   W.aimTarget = G.weap && G.weap.armed ? 1 : 0;
   if (zombiesOn()) G.hud.msg('ZOMBIE OUTBREAK — they are coming', 'bad', 3.5);
@@ -611,8 +608,30 @@ function setupWorldPlay() {
 async function fetchRoads() {
   const w = G.world, P = G.walk.pos; const ll = w.sceneToLatLon(P.x, P.z); if (!ll) return;
   G.roadC = { x: P.x, z: P.z }; G.roadBusy = true;
-  const n = await G.roads.fetchOSM(ll.lat, ll.lon, 650); G.roadBusy = false;
-  if (!n && G.walk.active) G.hud.msg('No road data (offline?) — parked cars only', 'warn', 3);
+  const n = await G.roads.fetchOSM(ll.lat, ll.lon, 1800); G.roadBusy = false;
+  if (!n && G.walk.active) G.hud.msg('No real highway data nearby (check connection)', 'warn', 3);
+}
+
+function spawnRoadsideCars() {
+  const R = G.roads, W = G.walk;
+  if (G.roadCarsSpawned || !G.cars.ready || !R.ready || !W.active || G.drive) return;
+  if (G.cars.cars.some((c) => c.driver === null)) { G.roadCarsSpawned = true; return; }
+  const candidates = R.nodes.map((n, i) => ({ n, i, d: Math.hypot(n.x - W.pos.x, n.z - W.pos.z) }))
+    .filter((x) => x.d > 18 && x.d < 1400 && x.n.e.length)
+    .sort((a, b) => a.d - b.d);
+  const chosen = [];
+  for (const c of candidates) {
+    if (chosen.every((p) => Math.hypot(p.n.x - c.n.x, p.n.z - c.n.z) > 45)) chosen.push(c);
+    if (chosen.length === 2) break;
+  }
+  if (chosen.length < 2) return;
+  chosen.forEach((c, i) => {
+    const next = R.nodes[c.n.e[0]], dx = next.x - c.n.x, dz = next.z - c.n.z, len = Math.hypot(dx, dz) || 1;
+    const side = i ? -1 : 1, x = c.n.x + dz / len * side * 7.5, z = c.n.z - dx / len * side * 7.5;
+    const car = G.cars.spawn(i ? 'm3' : 'police', x, z, Math.atan2(dx, dz), walkGround(x, z, W.pos.y));
+    if (car) car.pos.y = walkGround(x, z, W.pos.y);
+  });
+  G.roadCarsSpawned = G.cars.cars.some((c) => c.driver === null);
 }
 
 function stopWalking() {
@@ -667,7 +686,6 @@ function hurtPlayer(d) {
   G.pHp -= d; G.hud.damage(Math.min(1, d / 25)); G.shake = Math.max(G.shake, Math.min(0.8, d / 25)); G.audio.hit();
   if (G.pHp <= 0) {
     G.pHp = 0; G.deadT = 4; G.hud.msg('WASTED', 'bad', 3.6);
-    if (G.drive) { G.drive.speed = 0; }
   }
 }
 
@@ -874,6 +892,8 @@ function updateWalk(dt) {
   G.wanted.update(dt, G.lawmen.seen);
   G.lawmen.update(dt, P, { ground: walkGround, blocked: blockedC, hurt: (d) => hurtPlayer(d * (G.drive ? 0.5 : 1)), los: (a, b) => { if (!G.city.synth || !G.city.group.visible) return true; const d = b.clone().sub(a), L = d.length(); d.divideScalar(L || 1); const r = G.city.rayDist(a, d, L); return r === null || r > L; } }, G.wanted.want(), !dead);
   G.cars.update(dt, P, carCtx(), true);
+  // Place two player-drivable cars beside actual OSM highways once the road graph is ready.
+  spawnRoadsideCars();
   // real-map roads: refetch when far from the last download centre
   if (G.roads.kind === 'osm' && G.roadC && !G.roadBusy && Math.hypot(P.x - G.roadC.x, P.z - G.roadC.z) > 380) fetchRoads();
   drawMini();
