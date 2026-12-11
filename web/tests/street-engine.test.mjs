@@ -22,7 +22,7 @@ const passed = (name) => console.log('PASS', name);
   passed('brake reduces forward speed');
 }
 {
-  const engine = new CubeStreetEngine({ route: [{ id: 'pano-1', distance: 1 }, { id: 'pano-2', distance: 1 }] });
+  const engine = new CubeStreetEngine({ route: [{ id: 'pano-1', distance: 1 }, { id: 'pano-2', distance: 50 }] });
   const reached = [];
   engine.onCheckpoint = (point) => reached.push(point.id);
   engine.setControls({ throttle: 1 });
