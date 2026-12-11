@@ -272,6 +272,7 @@ export class World {
     this.tune = { along: 0, across: 0, heading: 0, ground: 0, ...tune };
     this.street = !!ap.street;                         // city start: no runway, no airport buildings, flat "street level" for aircraft
     this.runwayHolder.visible = !this.street;
+    if (this.runway) this.runway.visible = !this.street && !(this.tilesStatus === 'ok' && this.groundCalibrated && !this.cruise);
     if (!this.street) {
       if (!this.runway || Math.abs((this.runwayLen || 0) - ap.len) > 1) await this.setAirportRunway(ap.len);
       await this.buildScenery(ap);
@@ -307,6 +308,7 @@ export class World {
   setCruise(on) {
     this.cruise = !!on;
     if (this.tiles) this.tiles.group.visible = !on;
+    if (this.runway) this.runway.visible = !this.street && (on || this.tilesStatus !== 'ok' || !this.groundCalibrated);
     this.terrain.visible = on || this.tilesStatus !== 'ok';
     this.updateSceneryVisibility();
   }
@@ -336,6 +338,8 @@ export class World {
     this.groundShift = -med;                 // real surface under the runway centre -> y = 0 (slab floats 0.45 m above)
     this.applyRoot();
     this.groundCalibrated = true;
+    // Once real photogrammetry is aligned, use its runway instead of drawing a second runway slab.
+    if (this.runway) this.runway.visible = !this.street && !(this.tilesStatus === 'ok' && !this.cruise);
     return true;
   }
 
