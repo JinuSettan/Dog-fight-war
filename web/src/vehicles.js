@@ -61,7 +61,6 @@ export class Vehicles {
   /** speed / steering integration. steer: +1 = right. */
   _integrate(car, thr, steer, hand, dt) {
     const S = car.spec; let v = car.speed;
-    if (car.wrecked) thr = 0;
     if (thr > 0) { if (v >= 0) v += S.acc * thr * (1 - Math.max(0, v) / S.vmax) * dt; else v += 30 * thr * dt; }
     else if (thr < 0) { if (v > 0.4) v -= 32 * -thr * dt; else v += S.acc * 0.55 * thr * (1 - -v / 12) * dt; }
     else v -= Math.sign(v) * Math.min(Math.abs(v), (1.8 + Math.abs(v) * 0.06) * dt);
@@ -77,7 +76,9 @@ export class Vehicles {
     const a = Math.abs(v);
     if (a > 4) { car.hp -= (a - 4) * 2.4; ctx.onCrash && ctx.onCrash(car, a); }
     car.speed = -v * 0.28;
-    if (car.hp <= 0 && !car.wrecked) { car.hp = 0; car.wrecked = true; car.body.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); if (o.material.color) o.material.color.multiplyScalar(0.28); } }); ctx.onWreck && ctx.onWreck(car); }
+    // Collisions damage the car, but never disable its engine or lock the player out of driving.
+    // Keep a small positive health floor so repeated impacts cannot enter a permanent wreck state.
+    car.hp = Math.max(1, car.hp);
   }
 
   _collide(car, ctx, dt) {
