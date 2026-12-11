@@ -42,9 +42,10 @@ $('start').addEventListener('click', async () => {
   if (!key) { status('Enter your Maps JavaScript API key.'); return; }
   if (!point) { status('Location format: latitude, longitude'); return; }
   $('start').disabled = true;
+  $('map').classList.remove('hidden');
   const ok = await viewer.open(point.lat, point.lon, key);
   $('start').disabled = false;
-  if (ok) { $('setup').hidden = true; $('map').classList.remove('hidden'); status('Street loaded. Hold ACCEL to drive between available panorama links.'); startLoop(); }
+  if (ok) { $('setup').hidden = true; status('Street loaded. Hold ACCEL to drive between available panorama links.'); startLoop(); }
 });
 setHold($('gas'), (down) => engine.setControls({ throttle: down ? 1 : 0 }));
 setHold($('brake'), (down) => engine.setControls({ brake: down ? 1 : 0 }));
