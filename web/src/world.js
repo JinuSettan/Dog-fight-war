@@ -5,13 +5,12 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { TilesRenderer } from '3d-tiles-renderer';
 import { GoogleCloudAuthPlugin, CesiumIonAuthPlugin, GLTFExtensionsPlugin, ReorientationPlugin, TilesFadePlugin } from '3d-tiles-renderer/plugins';
 import { CloudField } from './particles.js';
-import { createRunway } from './models.js';
 import { buildAirportScenery } from './scenery.js';
 import { TIMES, TILE_QUALITY, RESOLUTIONS } from './config.js';
 import { smoothstep } from './math.js';
 
 const DEG = Math.PI / 180;
-export const RUNWAY_Y = 0.45;               // top surface of the virtual runway slab (world y); real/terrain ground sits at y = 0 below it
+export const RUNWAY_Y = 0;                  // calibrated real airport surface; no virtual runway slab
 
 // ---------- procedural fallback terrain -------------------------------------------------
 function hash2(x, y) {
@@ -260,19 +259,19 @@ export class World {
   }
 
   async setAirportRunway(len) {
+    // Keep runway dimensions for take-off physics / camera framing, but never create
+    // the old external black runway mesh. The loaded real airport tiles are the runway.
     if (this.runway) { this.runwayHolder.remove(this.runway); this.runway = null; }
-    this.runway = await createRunway(len);
-    this.runway.position.y = RUNWAY_Y;
-    this.runwayHolder.add(this.runway);
     this.runwayLen = len;
+    this.runwayHolder.visible = false;
   }
 
   async setAirport(ap, tune = {}) {
     this.airport = ap;
     this.tune = { along: 0, across: 0, heading: 0, ground: 0, ...tune };
     this.street = !!ap.street;                         // city start: no runway, no airport buildings, flat "street level" for aircraft
-    this.runwayHolder.visible = !this.street;
-    if (this.runway) this.runway.visible = !this.street && !(this.tilesStatus === 'ok' && this.groundCalibrated && !this.cruise);
+    this.runwayHolder.visible = false;
+
     if (!this.street) {
       if (!this.runway || Math.abs((this.runwayLen || 0) - ap.len) > 1) await this.setAirportRunway(ap.len);
       await this.buildScenery(ap);
@@ -289,7 +288,7 @@ export class World {
     if (ap.street) return;
     const token = (this._sceneryToken = (this._sceneryToken || 0) + 1);
     if (this.scenery) { this.runwayHolder.remove(this.scenery.root); this.scenery = null; }
-    const W = (this.runway && this.runway.userData.width) || 45;
+    const W = 45;
     const sc = await buildAirportScenery(ap, this.runwayLen || ap.len, W, RUNWAY_Y, { parked: this.s.sceneryJets ?? 5 });
     if (token !== this._sceneryToken) return;      // a newer airport was requested meanwhile
     this.scenery = sc; this.runwayHolder.add(sc.root);
@@ -308,7 +307,7 @@ export class World {
   setCruise(on) {
     this.cruise = !!on;
     if (this.tiles) this.tiles.group.visible = !on;
-    if (this.runway) this.runway.visible = !this.street && (on || this.tilesStatus !== 'ok' || !this.groundCalibrated);
+
     this.terrain.visible = on || this.tilesStatus !== 'ok';
     this.updateSceneryVisibility();
   }
@@ -339,7 +338,7 @@ export class World {
     this.applyRoot();
     this.groundCalibrated = true;
     // Once real photogrammetry is aligned, use its runway instead of drawing a second runway slab.
-    if (this.runway) this.runway.visible = !this.street && !(this.tilesStatus === 'ok' && !this.cruise);
+
     return true;
   }
 
@@ -407,7 +406,6 @@ export class World {
   /** pedestrian ground: nearest surface below (y0 + 2.5 m) so roofs / bridges overhead are ignored */
   walkGround(x, z, y0 = 0) {
     const halfL = (this.runwayLen || 3000) / 2 + 350;
-    if (!this.street && Math.abs(x) < 110 && Math.abs(z) < halfL) return RUNWAY_Y;
     if (this.tiles && this.tilesStatus === 'ok' && !this.cruise && this.groundCalibrated) {
       this._org.set(x, y0 + 2.5, z); this._ray.set(this._org, this._down); this._ray.far = 60;
       const hits = this._ray.intersectObject(this.tiles.group, true);
@@ -436,7 +434,6 @@ export class World {
     // flat virtual runway zone (street start: the whole city is one flat slab for aircraft, so a jet can take off from an avenue)
     if (this.street) return this.tilesStatus === 'ok' && this.groundCalibrated ? RUNWAY_Y : 0;
     const halfL = (this.runwayLen || 3000) / 2 + 350;
-    if (Math.abs(x) < 110 && Math.abs(z) < halfL) return RUNWAY_Y;
     if (this.tiles && this.tilesStatus === 'ok' && !this.cruise) {
       if (!this.groundCalibrated) return 0;
       const h = this._rawTileHeight(x, z);
