@@ -676,7 +676,10 @@ function updateVeg(dt) {
   if (!G.veg) return;
   const low = G.model && (G.model.onGround || G.model.pos.y - G.model.groundY < 140);
   const focus = G.walk.active ? G.walk.pos : G.model.pos;
-  G.veg.update(dt, focus, G.walk.active || (low && !(G.flight && G.flight.cruising)));
+  // Show GLB trees only while the player is actually on foot; hide them inside aircraft,
+  // cars and during parachute / intro sequences, then rebuild visibility when exiting.
+  const onFoot = G.walk.active && !G.drive && !(G.sky && G.sky.active) && !(G.intro && G.intro.on);
+  G.veg.update(dt, focus, onFoot);
 }
 
 const fireHeld = () => G.input.keys.has('KeyF') || G.input.keys.has('Enter') || !!G.input.touchFire;
