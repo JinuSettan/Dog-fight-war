@@ -263,14 +263,13 @@ export class World {
     // the old external black runway mesh. The loaded real airport tiles are the runway.
     if (this.runway) { this.runwayHolder.remove(this.runway); this.runway = null; }
     this.runwayLen = len;
-    this.runwayHolder.visible = false;
   }
 
   async setAirport(ap, tune = {}) {
     this.airport = ap;
     this.tune = { along: 0, across: 0, heading: 0, ground: 0, ...tune };
     this.street = !!ap.street;                         // city start: no runway, no airport buildings, flat "street level" for aircraft
-    this.runwayHolder.visible = false;
+    this.runwayHolder.visible = !this.street;
 
     if (!this.street) {
       if (!this.runway || Math.abs((this.runwayLen || 0) - ap.len) > 1) await this.setAirportRunway(ap.len);
