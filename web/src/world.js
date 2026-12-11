@@ -182,6 +182,7 @@ export class World {
     this.runwayHolder = new THREE.Group();
     this.scene.add(this.runwayHolder);
     this.runway = null;
+    this.fallbackRunway = null;
 
     this.tiles = null;
     this.tilesStatus = 'off';       // off | loading | ok | error
@@ -219,7 +220,11 @@ export class World {
     }
     const key = (this.s.apiKey || '').trim();
     const ion = (this.s.ionToken || '').trim();
-    if (!key && !ion) { this.tilesStatus = 'off'; this.terrain.visible = true; this.tilesSource = ''; return; }
+    if (!key && !ion) {
+      this.tilesStatus = 'off'; this.terrain.visible = true; this.tilesSource = '';
+      this.syncFallbackRunway();
+      return;
+    }
     try {
       const tiles = new TilesRenderer();
       if (key) { tiles.registerPlugin(new GoogleCloudAuthPlugin({ apiToken: key, autoRefreshToken: true })); this.tilesSource = 'google'; }
@@ -240,29 +245,89 @@ export class World {
         if ('maxSize' in lru) lru.maxSize = 1400;
         if ('maxBytesSize' in lru) lru.maxBytesSize = (this.s.tileQuality === 'low' ? 350 : 700) * 1024 * 1024;
       }
-      tiles.addEventListener('load-root-tileset', () => { if (this.tilesStatus !== 'ok') this.tilesStatus = 'ok'; this.terrain.visible = !!this.cruise; this.groundCalibrated = false; this.updateSceneryVisibility(); });
+      tiles.addEventListener('load-root-tileset', () => {
+        if (this.tilesStatus !== 'ok') this.tilesStatus = 'ok';
+        this.terrain.visible = !!this.cruise;
+        this.groundCalibrated = false;
+        this.syncFallbackRunway();
+        this.updateSceneryVisibility();
+      });
       tiles.addEventListener('load-error', (e) => {
         const msg = String(e?.error?.message || e?.error || 'tile load error');
         if (this.tilesStatus === 'loading' || !tiles.root) {
           this.tilesStatus = 'error'; this.tilesError = msg; this.terrain.visible = true;
+          this.syncFallbackRunway();
         }
       });
       this.worldRoot.add(tiles.group);
       this.tiles = tiles;
       this.tilesStatus = 'loading';
       this.groundCalibrated = false;
+      this.syncFallbackRunway();
       this.applyRoot();
     } catch (err) {
       console.error('tiles setup failed', err);
       this.tilesStatus = 'error'; this.tilesError = String(err); this.terrain.visible = true;
+      this.syncFallbackRunway();
     }
   }
 
+  createFallbackRunway() {
+    const group = new THREE.Group();
+    const length = this.runwayLen || 3000;
+    const width = 45;
+    const asphalt = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, length),
+      new THREE.MeshStandardMaterial({ color: 0x34383d, roughness: 0.96, metalness: 0 })
+    );
+    asphalt.rotation.x = -Math.PI / 2;
+    asphalt.position.y = RUNWAY_Y + 0.12;
+    group.add(asphalt);
+
+    const paint = new THREE.MeshBasicMaterial({ color: 0xf2f0e8, toneMapped: false });
+    const addMark = (w, d, x, z, y = RUNWAY_Y + 0.2) => {
+      const mark = new THREE.Mesh(new THREE.PlaneGeometry(w, d), paint);
+      mark.rotation.x = -Math.PI / 2;
+      mark.position.set(x, y, z);
+      group.add(mark);
+    };
+    addMark(0.55, length - 100, 0, 0);
+    for (const side of [-1, 1]) addMark(0.45, length - 40, side * (width / 2 - 1.2), 0);
+    for (const end of [-1, 1]) {
+      const z = end * (length / 2 - 65);
+      for (let i = -4; i <= 4; i++) addMark(1.5, 28, i * 3.1, z);
+      for (let i = -2; i <= 2; i++) addMark(1.2, 22, i * 3.1, -end * (length / 2 - 125));
+    }
+    group.userData.isOfflineFallbackRunway = true;
+    return group;
+  }
+
+  syncFallbackRunway() {
+    // Real photogrammetry owns the runway whenever airport tiles are available.
+    // The generated strip exists only for the offline / failed-tile demo.
+    const shouldShow = this.tilesStatus === 'off' || this.tilesStatus === 'error';
+    if (!this.fallbackRunway) {
+      this.fallbackRunway = this.createFallbackRunway();
+      this.runwayHolder.add(this.fallbackRunway);
+    }
+    this.fallbackRunway.visible = shouldShow;
+  }
+
   async setAirportRunway(len) {
-    // Keep runway dimensions for take-off physics / camera framing, but never create
-    // the old external black runway mesh. The loaded real airport tiles are the runway.
-    if (this.runway) { this.runwayHolder.remove(this.runway); this.runway = null; }
     this.runwayLen = len;
+    if (this.fallbackRunway) {
+      this.runwayHolder.remove(this.fallbackRunway);
+      this.fallbackRunway.geometry?.dispose?.();
+      this.fallbackRunway.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material.dispose();
+        }
+      });
+      this.fallbackRunway = null;
+    }
+    this.syncFallbackRunway();
   }
 
   async setAirport(ap, tune = {}) {
