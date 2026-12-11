@@ -80,6 +80,17 @@ export class StreetView {
     if (r && r.data && r.data.location && this.pano) this.pano.setPano(r.data.location.pano);
   }
 
+  /** Advance one linked panorama in the direction the viewer is facing. */
+  stepForward() {
+    const p = this.pano; if (!p) return false;
+    const links = p.getLinks() || []; if (!links.length) return false;
+    const h = p.getPov().heading;
+    let best = null, bd = 1e9;
+    for (const l of links) { const d = Math.abs((((l.heading - h) % 360) + 540) % 360 - 180); if (d < bd) { bd = d; best = l; } }
+    if (best && bd < 80) { p.setPano(best.pano); return true; }
+    return false;
+  }
+
   /** hold the drive button: step to the link that points roughly where you look */
   driveStart() { if (this.driveT || !this.pano) return; this._step(); this.driveT = setInterval(() => this._step(), 750); }
   driveStop() { if (this.driveT) clearInterval(this.driveT); this.driveT = null; }
