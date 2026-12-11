@@ -3,7 +3,7 @@ import { StreetView, parseLatLon } from './streetview.js';
 
 const $ = (id) => document.getElementById(id);
 const engine = new CubeStreetEngine({ fps: 30, maxForwardSpeed: 18, maxReverseSpeed: 4, acceleration: 5.5, braking: 10, drag: 1.8 });
-const viewer = new StreetView({ root: document.body, pano: $('pano'), map: $('map'), msg: $('status') });
+const viewer = new StreetView({ root: $('viewerShell'), pano: $('pano'), map: $('map'), msg: $('status') });
 let last = performance.now(), raf = 0, steer = 0, moveTimer = 0, cameraMode = 'first-person';
 let lastPanoStep = 0;
 
