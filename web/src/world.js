@@ -5,13 +5,12 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { TilesRenderer } from '3d-tiles-renderer';
 import { GoogleCloudAuthPlugin, CesiumIonAuthPlugin, GLTFExtensionsPlugin, ReorientationPlugin, TilesFadePlugin } from '3d-tiles-renderer/plugins';
 import { CloudField } from './particles.js';
-import { createRunway } from './models.js';
 import { buildAirportScenery } from './scenery.js';
 import { TIMES, TILE_QUALITY, RESOLUTIONS } from './config.js';
 import { smoothstep } from './math.js';
 
 const DEG = Math.PI / 180;
-export const RUNWAY_Y = 0.45;               // top surface of the virtual runway slab (world y); real/terrain ground sits at y = 0 below it
+export const RUNWAY_Y = 0;                  // calibrated real airport surface; no virtual runway slab
 
 // ---------- procedural fallback terrain -------------------------------------------------
 function hash2(x, y) {
@@ -183,6 +182,7 @@ export class World {
     this.runwayHolder = new THREE.Group();
     this.scene.add(this.runwayHolder);
     this.runway = null;
+    this.fallbackRunway = null;
 
     this.tiles = null;
     this.tilesStatus = 'off';       // off | loading | ok | error
@@ -220,7 +220,11 @@ export class World {
     }
     const key = (this.s.apiKey || '').trim();
     const ion = (this.s.ionToken || '').trim();
-    if (!key && !ion) { this.tilesStatus = 'off'; this.terrain.visible = true; this.tilesSource = ''; return; }
+    if (!key && !ion) {
+      this.tilesStatus = 'off'; this.terrain.visible = true; this.tilesSource = '';
+      this.syncFallbackRunway();
+      return;
+    }
     try {
       const tiles = new TilesRenderer();
       if (key) { tiles.registerPlugin(new GoogleCloudAuthPlugin({ apiToken: key, autoRefreshToken: true })); this.tilesSource = 'google'; }
@@ -241,30 +245,89 @@ export class World {
         if ('maxSize' in lru) lru.maxSize = 1400;
         if ('maxBytesSize' in lru) lru.maxBytesSize = (this.s.tileQuality === 'low' ? 350 : 700) * 1024 * 1024;
       }
-      tiles.addEventListener('load-root-tileset', () => { if (this.tilesStatus !== 'ok') this.tilesStatus = 'ok'; this.terrain.visible = !!this.cruise; this.groundCalibrated = false; this.updateSceneryVisibility(); });
+      tiles.addEventListener('load-root-tileset', () => {
+        if (this.tilesStatus !== 'ok') this.tilesStatus = 'ok';
+        this.terrain.visible = !!this.cruise;
+        this.groundCalibrated = false;
+        this.syncFallbackRunway();
+        this.updateSceneryVisibility();
+      });
       tiles.addEventListener('load-error', (e) => {
         const msg = String(e?.error?.message || e?.error || 'tile load error');
         if (this.tilesStatus === 'loading' || !tiles.root) {
           this.tilesStatus = 'error'; this.tilesError = msg; this.terrain.visible = true;
+          this.syncFallbackRunway();
         }
       });
       this.worldRoot.add(tiles.group);
       this.tiles = tiles;
       this.tilesStatus = 'loading';
       this.groundCalibrated = false;
+      this.syncFallbackRunway();
       this.applyRoot();
     } catch (err) {
       console.error('tiles setup failed', err);
       this.tilesStatus = 'error'; this.tilesError = String(err); this.terrain.visible = true;
+      this.syncFallbackRunway();
     }
   }
 
+  createFallbackRunway() {
+    const group = new THREE.Group();
+    const length = this.runwayLen || 3000;
+    const width = 45;
+    const asphalt = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, length),
+      new THREE.MeshStandardMaterial({ color: 0x34383d, roughness: 0.96, metalness: 0 })
+    );
+    asphalt.rotation.x = -Math.PI / 2;
+    asphalt.position.y = RUNWAY_Y + 0.12;
+    group.add(asphalt);
+
+    const paint = new THREE.MeshBasicMaterial({ color: 0xf2f0e8, toneMapped: false });
+    const addMark = (w, d, x, z, y = RUNWAY_Y + 0.2) => {
+      const mark = new THREE.Mesh(new THREE.PlaneGeometry(w, d), paint);
+      mark.rotation.x = -Math.PI / 2;
+      mark.position.set(x, y, z);
+      group.add(mark);
+    };
+    addMark(0.55, length - 100, 0, 0);
+    for (const side of [-1, 1]) addMark(0.45, length - 40, side * (width / 2 - 1.2), 0);
+    for (const end of [-1, 1]) {
+      const z = end * (length / 2 - 65);
+      for (let i = -4; i <= 4; i++) addMark(1.5, 28, i * 3.1, z);
+      for (let i = -2; i <= 2; i++) addMark(1.2, 22, i * 3.1, -end * (length / 2 - 125));
+    }
+    group.userData.isOfflineFallbackRunway = true;
+    return group;
+  }
+
+  syncFallbackRunway() {
+    // Real photogrammetry owns the runway whenever airport tiles are available.
+    // The generated strip exists only for the offline / failed-tile demo.
+    const shouldShow = this.tilesStatus === 'off' || this.tilesStatus === 'error';
+    if (!this.fallbackRunway) {
+      this.fallbackRunway = this.createFallbackRunway();
+      this.runwayHolder.add(this.fallbackRunway);
+    }
+    this.fallbackRunway.visible = shouldShow;
+  }
+
   async setAirportRunway(len) {
-    if (this.runway) { this.runwayHolder.remove(this.runway); this.runway = null; }
-    this.runway = await createRunway(len);
-    this.runway.position.y = RUNWAY_Y;
-    this.runwayHolder.add(this.runway);
     this.runwayLen = len;
+    if (this.fallbackRunway) {
+      this.runwayHolder.remove(this.fallbackRunway);
+      this.fallbackRunway.geometry?.dispose?.();
+      this.fallbackRunway.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material.dispose();
+        }
+      });
+      this.fallbackRunway = null;
+    }
+    this.syncFallbackRunway();
   }
 
   async setAirport(ap, tune = {}) {
@@ -272,6 +335,7 @@ export class World {
     this.tune = { along: 0, across: 0, heading: 0, ground: 0, ...tune };
     this.street = !!ap.street;                         // city start: no runway, no airport buildings, flat "street level" for aircraft
     this.runwayHolder.visible = !this.street;
+
     if (!this.street) {
       if (!this.runway || Math.abs((this.runwayLen || 0) - ap.len) > 1) await this.setAirportRunway(ap.len);
       await this.buildScenery(ap);
@@ -288,7 +352,7 @@ export class World {
     if (ap.street) return;
     const token = (this._sceneryToken = (this._sceneryToken || 0) + 1);
     if (this.scenery) { this.runwayHolder.remove(this.scenery.root); this.scenery = null; }
-    const W = (this.runway && this.runway.userData.width) || 45;
+    const W = 45;
     const sc = await buildAirportScenery(ap, this.runwayLen || ap.len, W, RUNWAY_Y, { parked: this.s.sceneryJets ?? 5 });
     if (token !== this._sceneryToken) return;      // a newer airport was requested meanwhile
     this.scenery = sc; this.runwayHolder.add(sc.root);
@@ -307,6 +371,7 @@ export class World {
   setCruise(on) {
     this.cruise = !!on;
     if (this.tiles) this.tiles.group.visible = !on;
+
     this.terrain.visible = on || this.tilesStatus !== 'ok';
     this.updateSceneryVisibility();
   }
@@ -336,6 +401,8 @@ export class World {
     this.groundShift = -med;                 // real surface under the runway centre -> y = 0 (slab floats 0.45 m above)
     this.applyRoot();
     this.groundCalibrated = true;
+    // Once real photogrammetry is aligned, use its runway instead of drawing a second runway slab.
+
     return true;
   }
 
@@ -403,7 +470,6 @@ export class World {
   /** pedestrian ground: nearest surface below (y0 + 2.5 m) so roofs / bridges overhead are ignored */
   walkGround(x, z, y0 = 0) {
     const halfL = (this.runwayLen || 3000) / 2 + 350;
-    if (!this.street && Math.abs(x) < 110 && Math.abs(z) < halfL) return RUNWAY_Y;
     if (this.tiles && this.tilesStatus === 'ok' && !this.cruise && this.groundCalibrated) {
       this._org.set(x, y0 + 2.5, z); this._ray.set(this._org, this._down); this._ray.far = 60;
       const hits = this._ray.intersectObject(this.tiles.group, true);
@@ -432,7 +498,6 @@ export class World {
     // flat virtual runway zone (street start: the whole city is one flat slab for aircraft, so a jet can take off from an avenue)
     if (this.street) return this.tilesStatus === 'ok' && this.groundCalibrated ? RUNWAY_Y : 0;
     const halfL = (this.runwayLen || 3000) / 2 + 350;
-    if (Math.abs(x) < 110 && Math.abs(z) < halfL) return RUNWAY_Y;
     if (this.tiles && this.tilesStatus === 'ok' && !this.cruise) {
       if (!this.groundCalibrated) return 0;
       const h = this._rawTileHeight(x, z);

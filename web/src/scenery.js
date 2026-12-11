@@ -201,6 +201,9 @@ export async function buildAirportScenery(apt, L, W, Y, { parked = 5 } = {}) {
   const lights = buildLights(L, W, Y);
   const buildings = buildStatic(apt, L, W, Y, st);
   root.add(lights, buildings);
+  // Fighter aircraft stay visible on the apron even when real 3D airport buildings are enabled.
+  const fighters = new THREE.Group();
+  root.add(fighters);
   try {
     const gates = buildings.userData.gates;
     for (let i = 0; i < Math.min(parked, gates.length); i++) {
@@ -209,6 +212,13 @@ export async function buildAirportScenery(apt, L, W, Y, { parked = 5 } = {}) {
       jet.root.position.set(262, 0.3 + jet.cfg.gearHeight - 0.15, gates[i] + 3);
       buildings.add(jet.root);
     }
-  } catch (e) { console.warn('parked jets failed', e); }
-  return { root, lights, buildings, style: st };
+    for (const [id, x, z, yaw] of [['f15e', 175, -145, 0], ['mig29', 175, 145, Math.PI]]) {
+      const jet = await createAircraft(id);
+      jet.setGear(true); jet.setAfterburner(0);
+      jet.root.position.set(x, 0.3 + jet.cfg.gearHeight - 0.15, z);
+      jet.root.rotation.y = yaw;
+      fighters.add(jet.root);
+    }
+  } catch (e) { console.warn('parked aircraft failed', e); }
+  return { root, lights, buildings, fighters, style: st };
 }

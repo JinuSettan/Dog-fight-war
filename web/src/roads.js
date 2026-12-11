@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 
 const KEY = 'dogfight-war.roads.v1';
-const HIGHWAYS = 'motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service';
+// Keep AI traffic on real main roads / highways, not residential lanes, service roads or synthetic grids.
+const HIGHWAYS = 'motorway|trunk|primary|secondary';
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 
 export class Roads {
