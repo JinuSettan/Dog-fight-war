@@ -1,5 +1,5 @@
 // BMW M3 cockpit overlay for the private Street View driving mode.
-// The original GLB is reused; only its interior and transparent window materials render.
+// The original GLB is reused; cockpit mode renders interior parts only, with glass hidden for a clear view.
 // Google Street View imagery remains in Google's own viewer behind this transparent canvas.
 import * as THREE from 'three';
 import { loadGLTF } from './walker.js';
@@ -62,7 +62,7 @@ export class StreetCockpit {
             material.side = THREE.DoubleSide;
             if (type === 'window') { material.transparent = true; material.opacity = 0.18; material.depthWrite = false; }
             this.materialModes.push({ material, type });
-            material.visible = type !== 'body';
+            material.visible = type === 'interior';
             return material;
           });
           obj.material = Array.isArray(obj.material) ? materials : materials[0];
@@ -130,8 +130,8 @@ export class StreetCockpit {
       this.camera.lookAt(0, 0.78, 0.4);
     }
     for (const item of this.materialModes) {
-      item.material.visible = mode === 'exterior' || item.type !== 'body';
-      if (item.type === 'window') item.material.opacity = mode === 'exterior' ? 0.32 : 0.18;
+      item.material.visible = mode === 'exterior' || item.type === 'interior';
+      if (item.type === 'window') item.material.opacity = 0.32;
     }
     return this.viewMode;
   }
