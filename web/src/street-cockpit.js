@@ -9,7 +9,7 @@ export class StreetCockpit {
     this.root = root;
     this.canvas = document.createElement('canvas');
     this.canvas.id = 'svCockpitCanvas';
-    this.canvas.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:62%;z-index:1;pointer-events:none;display:none';
+    this.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;display:none';
     root.appendChild(this.canvas);
 
     this.scene = new THREE.Scene();
@@ -33,6 +33,8 @@ export class StreetCockpit {
     this.model = null;
     this.loading = null;
     this.enabled = true;
+    this.viewMode = 'cockpit';
+    this.materialModes = [];
     this.active = false;
     this.raf = 0;
     this.lastRender = 0;
@@ -53,18 +55,11 @@ export class StreetCockpit {
           const materials = source.map((original) => {
             const material = original.clone();
             const name = material.name || '';
-            if (/Interior/i.test(name) || name === 'red_Int') {
-              material.side = THREE.DoubleSide;
-              material.visible = true;
-            } else if (/Window/i.test(name) || /glass/i.test(name)) {
-              material.side = THREE.DoubleSide;
-              material.transparent = true;
-              material.opacity = 0.12;
-              material.depthWrite = false;
-              material.visible = true;
-            } else {
-              material.visible = false;
-            }
+            const type = (/Interior/i.test(name) || name === 'red_Int') ? 'interior' : (/Window/i.test(name) || /glass/i.test(name)) ? 'window' : 'body';
+            material.side = THREE.DoubleSide;
+            if (type === 'window') { material.transparent = true; material.opacity = 0.18; material.depthWrite = false; }
+            this.materialModes.push({ material, type });
+            material.visible = type !== 'body';
             return material;
           });
           obj.material = Array.isArray(obj.material) ? materials : materials[0];
@@ -81,9 +76,10 @@ export class StreetCockpit {
 
   _resize() {
     const width = Math.max(1, this.root.clientWidth);
-    const height = Math.max(1, Math.round(this.root.clientHeight * 0.62));
+    const height = Math.max(1, this.root.clientHeight);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(width, height, false);
   }
 
@@ -106,14 +102,26 @@ export class StreetCockpit {
     this.raf = requestAnimationFrame(this._tick);
   }
 
-  toggle() {
-    this.enabled = !this.enabled;
-    this.canvas.style.display = this.enabled && this.model ? 'block' : 'none';
-    if (this.enabled && this.model) {
-      this._resize();
-      if (!this.raf) this.raf = requestAnimationFrame(this._tick);
+  setViewMode(mode) {
+    if (mode !== 'cockpit' && mode !== 'exterior') return this.viewMode;
+    this.viewMode = mode;
+    if (mode === 'cockpit') {
+      this.camera.position.set(0.35, 1.08, -0.12);
+      this.camera.lookAt(0.35, 1.06, 4.0);
+    } else {
+      // Rear chase-style view of the complete BMW model over the Street View scene.
+      this.camera.position.set(0, 2.35, -6.8);
+      this.camera.lookAt(0, 0.78, 0.4);
     }
-    return this.enabled;
+    for (const item of this.materialModes) {
+      item.material.visible = mode === 'exterior' || item.type !== 'body';
+      if (item.type === 'window') item.material.opacity = mode === 'exterior' ? 0.32 : 0.18;
+    }
+    return this.viewMode;
+  }
+
+  toggleView() {
+    return this.setViewMode(this.viewMode === 'cockpit' ? 'exterior' : 'cockpit');
   }
 
   close() {
