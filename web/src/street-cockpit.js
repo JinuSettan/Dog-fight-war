@@ -32,7 +32,7 @@ export class StreetCockpit {
 
     this.model = null;
     this.loading = null;
-    this.enabled = true;
+    this.enabled = false;
     this.viewMode = 'cockpit';
     this.materialModes = [];
     this.active = false;
