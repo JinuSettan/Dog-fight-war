@@ -66,7 +66,7 @@ export class StreetView {
     if (!this.pano) {
       this.pano = new g.StreetViewPanorama(this.el.pano, {
         pano: r.data.location.pano, pov: { heading: 0, pitch: 0 }, zoom: 0, addressControl: false, fullscreenControl: false, motionTracking: false,
-        motionTrackingControl: false, zoomControl: false, panControl: false, enableCloseButton: false, linksControl: true, clickToGo: true, showRoadLabels: true,
+        motionTrackingControl: false, zoomControl: false, panControl: false, enableCloseButton: false, linksControl: false, clickToGo: false, showRoadLabels: true,
       });
       this.pano.addListener('position_changed', () => this._moved());
     } else this.pano.setPano(r.data.location.pano);
@@ -90,7 +90,7 @@ export class StreetView {
   driveStart() { if (!this.pano) return; this.engine.start(); }
   driveStop() { this.engine.stop(); }
   setInput(input) { this.engine.setInput(input); }
-  toggleCockpit() { return this.cockpit.toggle(); }
+  toggleView() { return this.cockpit.toggleView(); }
 
   close() { this.engine.reset(); this.cockpit.close(); this.isOpen = false; this.el.root.classList.add('hidden'); }
 }
