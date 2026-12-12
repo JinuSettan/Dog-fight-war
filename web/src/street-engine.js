@@ -53,6 +53,7 @@ export class StreetDriveEngine {
     this.active = false;
     this.throttle = this.brake = false;
     this.steer = 0;
+    this.heading = null;
     this.speed = 0;
     this.distance = 0;
     if (this.raf) cancelAnimationFrame(this.raf);
