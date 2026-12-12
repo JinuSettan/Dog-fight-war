@@ -777,7 +777,10 @@ $('talkIn').addEventListener('keyup', (e) => e.stopPropagation());
 // ------------------------------------------------------------------------------------------
 // Street View (Google's viewer in an overlay: arrows to walk the real street, hold the car button to "drive")
 // ------------------------------------------------------------------------------------------
-const sv = new StreetView({ root: $('sv'), pano: $('svPano'), map: $('svMap'), msg: $('svMsg') }, { onChange: () => $('svDrop').classList.toggle('hidden', !G.walk.active) });
+const sv = new StreetView({ root: $('sv'), pano: $('svPano'), map: $('svMap'), msg: $('svMsg') }, {
+  onChange: () => $('svDrop').classList.toggle('hidden', !G.walk.active),
+  onDriveHud: ({ speed, message }) => { $('svSpeed').textContent = Math.round(speed) + ' km/h'; if (message) sv.say(message); else if (sv.el.msg.textContent === 'End of mapped street' || sv.el.msg.textContent === 'Turn toward a mapped Street View link') sv.say(''); },
+});
 function openSV(lat, lon) {
   if (lat == null) {
     const ll = G.walk.active ? G.world.sceneToLatLon(G.walk.pos.x, G.walk.pos.z) : null;
@@ -808,7 +811,24 @@ function svDrop() {
 $('svX').onclick = closeSV; $('svDrop').onclick = svDrop;
 $('svGoTo').onclick = () => { const p = parseLatLon($('svIn').value); if (!p) { sv.say('Type: 10.15, 76.40  (or paste a Google Maps link)'); return; } if (sv.pano || sv.map) sv.go(p.lat, p.lon); else openSV(p.lat, p.lon); };
 $('svIn').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('svGoTo').click(); }); $('svIn').addEventListener('keyup', (e) => e.stopPropagation());
-const dv = $('svDrive'); dv.addEventListener('pointerdown', (e) => { e.preventDefault(); sv.driveStart(); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) dv.addEventListener(ev, () => sv.driveStop());
+const bindHold = (id, input) => { const el = $(id); el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); sv.setInput(input); }); const stop = () => sv.setInput(Object.fromEntries(Object.keys(input).map((k) => [k, k === 'steer' ? 0 : false]))); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) el.addEventListener(ev, stop); };
+const dv = $('svDrive'); dv.addEventListener('pointerdown', (e) => { e.preventDefault(); dv.setPointerCapture?.(e.pointerId); sv.driveStart(); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) dv.addEventListener(ev, () => sv.driveStop());
+bindHold('svLeft', { steer: -1 }); bindHold('svRight', { steer: 1 }); bindHold('svBrake', { brake: true });
+addEventListener('keydown', (e) => {
+  if (!sv.isOpen || /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'arrowup' || k === 'w') { e.preventDefault(); sv.driveStart(); }
+  if (k === 'arrowdown' || k === 's') { e.preventDefault(); sv.setInput({ brake: true }); }
+  if (k === 'arrowleft' || k === 'a') { e.preventDefault(); sv.setInput({ steer: -1 }); }
+  if (k === 'arrowright' || k === 'd') { e.preventDefault(); sv.setInput({ steer: 1 }); }
+});
+addEventListener('keyup', (e) => {
+  if (!sv.isOpen) return;
+  const k = e.key.toLowerCase();
+  if (k === 'arrowup' || k === 'w') sv.driveStop();
+  if (k === 'arrowdown' || k === 's') sv.setInput({ brake: false });
+  if (k === 'arrowleft' || k === 'a' || k === 'arrowright' || k === 'd') sv.setInput({ steer: 0 });
+});
 $('pane').addEventListener('click', (e) => { if (e.target && e.target.id === 'svLobby') { const a = airportOf(S.airport); openSV(a.lat, a.lon); } });
 
 function onInteract() {
