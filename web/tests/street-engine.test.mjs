@@ -20,7 +20,7 @@ assert.ok(Math.abs(carPhysics.lateralAccel) <= 0.96 * 9.80665 + 1e-6,
   'tyre grip should cap lateral acceleration');
 
 const pov = { heading: 90, pitch: 0 };
-const zooms = [];
+const zooms = [0];
 const panoIds = [];
 const headings = [];
 const pano = {
@@ -42,7 +42,8 @@ for (let i = 0; i < 30; i++) {
 }
 
 assert.ok(engine.speed > 0, 'throttle should increase speed');
-assert.equal(zooms.length, 0, 'driving should not animate Street View zoom');
+assert.ok(zooms.length > 1, 'driving should update official viewer zoom during the 30 Hz camera animation');
+assert.ok(zooms.at(-1) > 0, 'camera zoom should increase smoothly with driving speed');
 assert.ok(headings.length >= 30, 'steering should update the camera heading on each 30 Hz simulation step');
 assert.ok(pov.heading > 90, 'right steering should rotate the panorama heading');
 
@@ -51,7 +52,7 @@ engine.last = now;
 now += 1000 / 30;
 engine._tick(now);
 assert.ok(panoIds.includes('next-pano'), 'checkpoint should switch directly to the next panorama');
-assert.equal(zooms.length, 0, 'checkpoint switching should not add a zoom-through effect');
+assert.ok(zooms.length > 1, 'checkpoint camera should continue using official viewer zoom updates');
 
 engine.reset();
 console.log('StreetDriveEngine tests passed');
