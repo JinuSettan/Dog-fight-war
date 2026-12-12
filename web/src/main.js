@@ -227,7 +227,7 @@ function buildLobby() {
     html = `<div class="card" style="cursor:default;border-color:var(--acc)">
         <h3><span>CUBE STREET ENGINE · PRIVATE DRIVE</span><span>KEY SETUP</span></h3>
         <p>Street View uses a separate Google Maps JavaScript API key. This key is not the 3D Tiles key.</p>
-        <div class="row" style="margin:8px 0"><label>Street View API key</label><input type="password" id="streetViewKey" value="\${S.streetViewKey || ''}" placeholder="Paste Street View key" autocomplete="off" spellcheck="false" style="flex:1;min-width:0"><button class="btn" type="button" id="toggleStreetKey">👁</button></div>
+        <div class="row" style="margin:8px 0"><label>Street View API key</label><input type="password" id="streetViewKey" value="${S.streetViewKey || ''}" placeholder="Paste Street View key" autocomplete="off" spellcheck="false" style="flex:1;min-width:0"><button class="btn" type="button" id="toggleStreetKey">👁</button></div>
         <div class="row" style="margin:8px 0"><button class="btn pri" id="saveStreetViewKey" type="button" style="width:100%">SAVE / APPLY STREET VIEW KEY</button></div>
         <div class="note" id="streetKeyStatus">Key is saved in local app settings, not encrypted secure storage. Restrict it in Google Cloud. Never share it.</div>
       </div>
