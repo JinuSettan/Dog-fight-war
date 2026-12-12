@@ -236,12 +236,15 @@ function buildLobby() {
       <div class="row"><label>Crowd (on foot)</label>${seg('crowd', [[0, 'None'], [8, 'Few'], [16, 'Many'], [30, 'Crowded']], Number(S.crowd) || 0)}</div>
       <div class="row"><label>Sound</label>${seg('sound', [[true, 'On'], [false, 'Off']], S.sound)}</div>
       <div class="card" style="cursor:default"><h3><span>Real 3D world (buildings)</span><span class="status" id="tileStatus"><i></i><b>…</b></span></h3>
-        <p>Paste <b>one</b> of these keys, then press Apply. Without a key you get the offline demo terrain.</p>
-        <div class="row" style="margin:4px 0"><label>Google Maps<br>Tiles API key</label><input type="text" id="apiKey" value="${S.apiKey || ''}" placeholder="AIza…" autocomplete="off" spellcheck="false"></div>
-        <div class="row" style="margin:4px 0"><label>Talk key<br>(people chat)</label><input type="text" id="talkKey" value="${S.geminiKey || ''}" placeholder="AQ.…" autocomplete="off" spellcheck="false"></div>
-        <div class="row" style="margin:4px 0"><label>Cesium ion<br>token (free)</label><input type="text" id="ionKey" value="${S.ionToken || ''}" placeholder="eyJ…" autocomplete="off" spellcheck="false"></div>
-        <div class="row" style="margin:4px 0"><button class="btn pri" id="applyKey">Apply</button></div>
-        <div class="note">Google 3D buildings: enable “Map Tiles API”. CUBE STREET ENGINE also needs “Maps JavaScript API” enabled for this key. If Street View does not load, check both APIs, billing, and key restrictions in Google Cloud Console. Cesium ion: free account at ion.cesium.com → Access Tokens → copy the default token; it streams the same Google Photorealistic 3D Tiles. 4K needs a strong GPU, use Auto on phones.</div></div>`;
+        <p>Google 3D Tiles key only. Without a key you get the offline demo terrain.</p>
+        <div class="row" style="margin:4px 0"><label>Google Maps<br>Tiles API key</label><input type="password" id="apiKey" value="${S.apiKey || ''}" placeholder="AIza…" autocomplete="off" spellcheck="false"></div>
+        <div class="row" style="margin:4px 0"><label>Talk key<br>(people chat)</label><input type="password" id="talkKey" value="${S.geminiKey || ''}" placeholder="AQ.…" autocomplete="off" spellcheck="false"></div>
+        <div class="row" style="margin:4px 0"><label>Cesium ion<br>token (free)</label><input type="password" id="ionKey" value="${S.ionToken || ''}" placeholder="eyJ…" autocomplete="off" spellcheck="false"></div>
+        <h3 style="margin-top:14px">CUBE STREET ENGINE · Street View</h3>
+        <p>Separate Google key for the Maps JavaScript API / Street View. This is not the 3D Tiles key.</p>
+        <div class="row" style="margin:4px 0"><label>Street View<br>API key</label><input type="password" id="streetViewKey" value="${S.streetViewKey || ''}" placeholder="Paste Street View key" autocomplete="off" spellcheck="false" style="flex:1;min-width:0"><button class="btn" type="button" id="toggleStreetKey" aria-label="Show or hide Street View API key">👁</button></div>
+        <div class="row" style="margin:4px 0"><button class="btn pri" id="applyKey">Save keys</button></div>
+        <div class="note">Street View requires Maps JavaScript API enabled on this key, billing if required, and suitable API-key restrictions. The key is masked in this field but saved in this app's local settings; it is not encrypted secure storage. Restrict it in Google Cloud and never share it. Google 3D Tiles separately requires Map Tiles API.</div></div>`;
   } else if (G.tab === 'controls') {
     html = `<div class="row"><label>Tilt steering</label>${seg('tilt', [[false, 'Off'], [true, 'On (tilt phone)']], S.tilt)}</div>
       <div class="row"><label>Tilt range</label>${slider('tiltRange', 12, 50, 1, S.tiltRange, (v) => v + '°')}</div>
@@ -264,7 +267,10 @@ function buildLobby() {
   pane.scrollTop = keepScroll;
   if (G.tab === 'airport') { renderAirports(''); $('aptSearch').oninput = (e) => renderAirports(e.target.value); }
   if (G.tab === 'flight') { renderDests(''); $('destSearch').oninput = (e) => renderDests(e.target.value); }
-  if (G.tab === 'graphics') $('applyKey').onclick = applyKey;
+  if (G.tab === 'graphics') {
+    $('applyKey').onclick = applyKey;
+    $('toggleStreetKey').onclick = () => { const field = $('streetViewKey'); const show = field.type === 'password'; field.type = show ? 'text' : 'password'; $('toggleStreetKey').textContent = show ? '🙈' : '👁'; };
+  }
   updateTileStatus();
 }
 
@@ -298,9 +304,10 @@ function updateTileStatus() {
 }
 
 function applyKey() {
-  S.apiKey = $('apiKey').value.trim(); S.ionToken = $('ionKey').value.trim(); S.geminiKey = ($('talkKey') ? $('talkKey').value.trim() : S.geminiKey); saveSettings(S);
+  S.apiKey = $('apiKey').value.trim(); S.ionToken = $('ionKey').value.trim(); S.geminiKey = ($('talkKey') ? $('talkKey').value.trim() : S.geminiKey); S.streetViewKey = $('streetViewKey') ? $('streetViewKey').value.trim() : (S.streetViewKey || ''); saveSettings(S);
   G.world.s = S; G.world.setupTiles();
   G.world.setAirport(airportOf(S.airport), tune());
+  const status = $('tileStatus'); if (status) { const b = status.querySelector('b'); if (b) b.textContent = S.streetViewKey ? 'Street View key saved' : 'Street View key missing'; }
 }
 
 async function setCategory(cat) {
@@ -322,9 +329,9 @@ async function setCategory(cat) {
 document.addEventListener('click', async (e) => {
   const t = e.target;
   if (t.closest?.('#streetEngineBtn')) {
-    if (!(S.apiKey || '').trim()) {
+    if (!(S.streetViewKey || '').trim()) {
       G.tab = 'graphics'; buildLobby();
-      $('apiKey')?.focus();
+      $('streetViewKey')?.focus();
       return;
     }
     openSV();
@@ -798,8 +805,8 @@ function openSV(lat, lon) {
   if (G.state === 'playing') { G.svPrev = 'playing'; G.paused = true; G.state = 'paused'; } else G.svPrev = G.state;
   if (!$('talkBox').classList.contains('hidden')) closeTalk();
   $('svIn').value = lat.toFixed(5) + ', ' + lon.toFixed(5); $('svDrop').classList.add('hidden');
-  if (!(S.apiKey || '').trim()) { $('sv').classList.remove('hidden'); sv.isOpen = true; sv.say('Add your Google Maps key first (Lobby → Graphics)'); return; }
-  sv.open(lat, lon, S.apiKey.trim());
+  if (!(S.streetViewKey || '').trim()) { $('sv').classList.remove('hidden'); sv.isOpen = true; sv.say('Add your Street View API key first (Lobby → Graphics)'); return; }
+  sv.open(lat, lon, S.streetViewKey.trim());
 }
 function closeSV() {
   sv.close();
