@@ -33,7 +33,7 @@ export class StreetCockpit {
     this.model = null;
     this.loading = null;
     this.enabled = false;
-    this.viewMode = 'cockpit';
+    this.viewMode = 'exterior';
     this.materialModes = [];
     this.active = false;
     this.raf = 0;
@@ -90,6 +90,7 @@ export class StreetCockpit {
     this.enabled = true;
     await this._load();
     this._resize();
+    this.setViewMode('exterior');
     this.canvas.style.display = 'block';
     this.active = true;
     if (!this.raf) this.raf = requestAnimationFrame(this._tick);
