@@ -307,7 +307,6 @@ function applyKey() {
   S.apiKey = $('apiKey').value.trim(); S.ionToken = $('ionKey').value.trim(); S.geminiKey = ($('talkKey') ? $('talkKey').value.trim() : S.geminiKey); S.streetViewKey = $('streetViewKey') ? $('streetViewKey').value.trim() : (S.streetViewKey || ''); saveSettings(S);
   G.world.s = S; G.world.setupTiles();
   G.world.setAirport(airportOf(S.airport), tune());
-  const status = $('tileStatus'); if (status) { const b = status.querySelector('b'); if (b) b.textContent = S.streetViewKey ? 'Street View key saved' : 'Street View key missing'; }
 }
 
 async function setCategory(cat) {
