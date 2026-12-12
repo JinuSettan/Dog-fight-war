@@ -8,10 +8,10 @@ export class StreetCarPhysics {
     this.massKg = options.massKg ?? 1730;
     this.wheelbaseM = options.wheelbaseM ?? 2.85;
     this.maxSpeedMps = (options.maxSpeedKmh ?? 72) / 3.6;
-    this.maxDriveAccel = options.maxDriveAccel ?? 5.2;
-    this.maxBrakeAccel = options.maxBrakeAccel ?? 8.8;
-    this.rollingAccel = options.rollingAccel ?? 0.16;
-    this.dragFactor = options.dragFactor ?? 0.0062;
+    this.maxDriveForceN = options.maxDriveForceN ?? 9000;
+    this.maxBrakeForceN = options.maxBrakeForceN ?? 15000;
+    this.rollingResistanceN = options.rollingResistanceN ?? this.massKg * 0.014;
+    this.dragAreaM2 = options.dragAreaM2 ?? 0.72;
     this.maxSteerRad = (options.maxSteerDeg ?? 34) * Math.PI / 180;
     this.tyreGrip = options.tyreGrip ?? 0.96;
     this.speedMps = 0;
@@ -40,13 +40,13 @@ export class StreetCarPhysics {
       const dt = Math.min(dtMax, remaining);
       remaining -= dt;
       const v = this.speedMps;
-      const drive = throttle && !brake
-        ? this.maxDriveAccel * clamp(1 - v / this.maxSpeedMps, 0.12, 1)
+      const driveForce = throttle && !brake
+        ? this.maxDriveForceN * clamp(1 - v / this.maxSpeedMps, 0.12, 1)
         : 0;
-      const rolling = v > 0.02 ? this.rollingAccel : 0;
-      const drag = this.dragFactor * v * v;
-      const braking = brake && v > 0 ? this.maxBrakeAccel : 0;
-      let accel = drive - rolling - drag - braking;
+      const rollingForce = v > 0.02 ? this.rollingResistanceN : 0;
+      const dragForce = 0.5 * 1.225 * this.dragAreaM2 * v * v;
+      const brakingForce = brake && v > 0 ? this.maxBrakeForceN : 0;
+      let accel = (driveForce - rollingForce - dragForce - brakingForce) / this.massKg;
       if (!throttle && !brake && v < 0.15) accel = 0;
       this.speedMps = clamp(v + accel * dt, 0, this.maxSpeedMps);
       if (this.speedMps === 0 && accel < 0) accel = 0;
