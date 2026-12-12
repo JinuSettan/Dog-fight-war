@@ -103,9 +103,14 @@ export class StreetView {
   driveStop() { this.engine.stop(); }
   setInput(input) { this.engine.setInput(input); }
   async toggleCockpit() {
-    if (this.cockpit.active) { this.cockpit.close(); return false; }
-    try { await this.cockpit.open(); return true; }
-    catch (error) { this.say('Cockpit overlay unavailable: ' + (error.message || error)); return false; }
+    try {
+      if (!this.cockpit.active) await this.cockpit.open();
+      const mode = this.cockpit.toggleView();
+      return mode === 'cockpit';
+    } catch (error) {
+      this.say('Car view unavailable: ' + (error.message || error));
+      return false;
+    }
   }
 
   close() { this.engine.reset(); this.cockpit.close(); this.isOpen = false; this.el.root.classList.add('hidden'); }
