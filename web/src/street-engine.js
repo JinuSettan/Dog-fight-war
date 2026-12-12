@@ -20,6 +20,7 @@ export class StreetDriveEngine {
     this.last = 0;
     this.frame = 0;
     this.accumulator = 0;
+    this.fixedDt = 1 / 120;
     this.checkpointMeters = 12;
     this.physics = new StreetCarPhysics({ maxSpeedKmh: 72, wheelbaseM: 2.85, massKg: 1730 });
     this.maxSpeed = 72;
@@ -106,7 +107,6 @@ export class StreetDriveEngine {
     if (!pano) { this.reset(); return; }
     const elapsed = clamp((now - this.last) / 1000, 0, 0.1);
     this.last = now;
-    this.accumulator += elapsed;
     if (this.accumulator < 1 / 30) { this.raf = requestAnimationFrame(this._tick); return; }
     const dt = 1 / 30;
     this.accumulator = Math.max(0, this.accumulator - dt);
@@ -148,6 +148,53 @@ export class StreetDriveEngine {
     if (this.distance >= this.checkpointMeters) {
       this.distance %= this.checkpointMeters;
       this._nextCheckpoint(pano, now);
+    }
+
+    this.onHud({ speed: this.speed, active: this.active });
+    this.accumulator += elapsed;
+    // Run fixed 120 Hz simulation steps even when the display refreshes at 60 Hz.
+    // The browser still controls when the resulting viewer updates are painted.
+    while (this.accumulator >= this.fixedDt && this.active) {
+      const dt = this.fixedDt;
+      this.accumulator -= dt;
+
+      const dynamics = this.physics.update({ throttle: this.throttle, brake: this.brake, steer: this.steer }, dt);
+      this.speed = dynamics.speedKmh;
+      this.maxSpeed = this.physics.maxSpeedMps * 3.6;
+      if (this.speed < 0.2 && !this.throttle && !this.brake) {
+        this.speed = 0; this.active = false;
+        break;
+      }
+
+      const currentPano = this.getPanorama();
+      if (!currentPano) { this.reset(); return; }
+      const pov = currentPano.getPov();
+      if (this.heading === null) {
+        this.heading = pov.heading;
+        this.physics.headingRad = this.heading * Math.PI / 180;
+      }
+      // Camera commands only: no panorama pixels are read, copied, or changed.
+      if (Math.abs(this.steer) > 0.001 || Math.abs(dynamics.yawRate) > 0.001) {
+        this.heading = (dynamics.headingRad * 180 / Math.PI + 360) % 360;
+        currentPano.setPov({ heading: this.heading, pitch: pov.pitch });
+      } else {
+        this.heading = pov.heading;
+        this.physics.headingRad = this.heading * Math.PI / 180;
+      }
+
+      if (typeof currentPano.setZoom === 'function' && typeof currentPano.getZoom === 'function') {
+        const speedRatio = clamp(dynamics.speedMps / this.physics.maxSpeedMps, 0, 1);
+        const targetZoom = this.baseZoom + this.maxDriveZoom * speedRatio;
+        const blend = 1 - Math.exp(-5 * dt);
+        this.cameraZoom += (targetZoom - this.cameraZoom) * blend;
+        if (Math.abs(this.cameraZoom - currentPano.getZoom()) > 0.001) currentPano.setZoom(this.cameraZoom);
+      }
+
+      this.distance += dynamics.speedMps * dt;
+      if (this.distance >= this.checkpointMeters) {
+        this.distance %= this.checkpointMeters;
+        this._nextCheckpoint(currentPano, now);
+      }
     }
 
     this.onHud({ speed: this.speed, active: this.active });
