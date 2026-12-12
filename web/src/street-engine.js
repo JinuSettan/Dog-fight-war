@@ -1,7 +1,10 @@
-// Private Street View driving controller. The Google panorama remains inside Google's
-// own viewer; this module controls speed, steering input and discrete panorama checkpoints.
+// Private Street View driving controller.
+// Panorama imagery stays inside Google's Street View viewer. Movement between sparse
+// checkpoints is presented as a zoom-through transition; it is a visual illusion,
+// not reconstructed continuous road geometry.
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const angleDelta = (a, b) => ((b - a + 540) % 360) - 180;
+const easeInOut = (t) => t * t * (3 - 2 * t);
 
 export class StreetDriveEngine {
   constructor(getPanorama, onHud = () => {}) {
@@ -20,6 +23,14 @@ export class StreetDriveEngine {
     this.accumulator = 0;
     this.checkpointMeters = 12;
     this.maxSpeed = 72;
+
+    // Zoom-through masks the hard panorama swap. Updates are driven by the 30 Hz
+    // simulation step; the Google viewer controls its own actual render cadence.
+    this.zoomPeak = 2.2;
+    this.cruiseZoom = 0;
+    this.transitionMs = 460;
+    this.transition = null;
+    this.panoChangedListener = null;
     this._tick = this._tick.bind(this);
   }
 
@@ -49,6 +60,24 @@ export class StreetDriveEngine {
     }
   }
 
+  _removePanoListener() {
+    if (this.panoChangedListener && window.google?.maps?.event) {
+      window.google.maps.event.removeListener(this.panoChangedListener);
+    }
+    this.panoChangedListener = null;
+  }
+
+  _beginZoomOut(now) {
+    const pano = this.getPanorama();
+    if (!pano) { this.transition = null; return; }
+    this.transition = {
+      phase: 'zoom-out',
+      started: now,
+      from: pano.getZoom?.() ?? this.zoomPeak,
+      to: this.cruiseZoom,
+    };
+  }
+
   reset() {
     this.active = false;
     this.throttle = this.brake = false;
@@ -56,12 +85,14 @@ export class StreetDriveEngine {
     this.heading = null;
     this.speed = 0;
     this.distance = 0;
+    this._removePanoListener();
+    this.transition = null;
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
     this.onHud({ speed: 0, active: false });
   }
 
-  _nextCheckpoint(pano) {
+  _nextCheckpoint(pano, now) {
     const links = pano.getLinks?.() || [];
     if (!links.length) {
       this.speed = 0; this.throttle = false; this.active = false;
@@ -75,10 +106,54 @@ export class StreetDriveEngine {
       const error = Math.abs(angleDelta(target, link.heading));
       if (error < bestError) { best = link; bestError = error; }
     }
-    if (best && bestError < 95) pano.setPano(best.pano);
-    else {
+    if (!best || bestError >= 95) {
       this.speed = 0; this.throttle = false; this.active = false;
       this.onHud({ speed: this.speed, active: false, message: 'Turn toward a mapped Street View link' });
+      return;
+    }
+
+    this._removePanoListener();
+    this.transition = {
+      phase: 'zoom-in',
+      started: now,
+      from: pano.getZoom?.() ?? this.cruiseZoom,
+      to: this.zoomPeak,
+      link: best,
+    };
+  }
+
+  _updateTransition(pano, now) {
+    const tr = this.transition;
+    if (!tr) return;
+    if (tr.phase === 'waiting') {
+      // If Google does not emit pano_changed (for example, same-pano links),
+      // recover instead of leaving the car permanently stuck zoomed in.
+      if (now - tr.started > 1800) this._beginZoomOut(now);
+      return;
+    }
+
+    const duration = this.transitionMs;
+    const t = clamp((now - tr.started) / duration, 0, 1);
+    const eased = easeInOut(t);
+    const zoom = tr.from + (tr.to - tr.from) * eased;
+    if (typeof pano.setZoom === 'function') pano.setZoom(zoom);
+
+    if (t < 1) return;
+    if (tr.phase === 'zoom-in') {
+      pano.setZoom?.(this.zoomPeak);
+      const link = tr.link;
+      this.transition = { phase: 'waiting', started: now };
+      this.panoChangedListener = pano.addListener?.('pano_changed', () => {
+        if (pano.getPano?.() !== link.pano) return;
+        this._removePanoListener();
+        this._beginZoomOut(performance.now());
+      }) || null;
+      pano.setPano(link.pano);
+      // Some API/mock implementations update synchronously without an event.
+      if (pano.getPano?.() === link.pano && !this.panoChangedListener) this._beginZoomOut(now);
+    } else {
+      pano.setZoom?.(this.cruiseZoom);
+      this.transition = null;
     }
   }
 
@@ -109,15 +184,20 @@ export class StreetDriveEngine {
     if (this.steer) {
       this.heading = (this.heading + this.steer * 38 * dt + 360) % 360;
       if ((this.frame++ % 2) === 0) pano.setPov({ heading: this.heading, pitch: pov.pitch });
-    } else {
+    } else if (!this.transition) {
       this.heading = pov.heading;
     }
 
-    this.distance += (this.speed / 3.6) * dt;
-    if (this.distance >= this.checkpointMeters) {
-      this.distance %= this.checkpointMeters;
-      this._nextCheckpoint(pano);
+    if (this.transition) {
+      this._updateTransition(pano, now);
+    } else {
+      this.distance += (this.speed / 3.6) * dt;
+      if (this.distance >= this.checkpointMeters) {
+        this.distance %= this.checkpointMeters;
+        this._nextCheckpoint(pano, now);
+      }
     }
+
     this.onHud({ speed: this.speed, active: this.active });
     if (this.active) this.raf = requestAnimationFrame(this._tick);
   }
