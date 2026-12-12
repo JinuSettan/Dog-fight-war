@@ -241,7 +241,7 @@ function buildLobby() {
         <div class="row" style="margin:4px 0"><label>Talk key<br>(people chat)</label><input type="text" id="talkKey" value="${S.geminiKey || ''}" placeholder="AQ.…" autocomplete="off" spellcheck="false"></div>
         <div class="row" style="margin:4px 0"><label>Cesium ion<br>token (free)</label><input type="text" id="ionKey" value="${S.ionToken || ''}" placeholder="eyJ…" autocomplete="off" spellcheck="false"></div>
         <div class="row" style="margin:4px 0"><button class="btn pri" id="applyKey">Apply</button></div>
-        <div class="note">Google: enable “Map Tiles API” (billing account needed, free monthly credit). Cesium ion: free account at ion.cesium.com → Access Tokens → copy the default token; it streams the same Google Photorealistic 3D Tiles. 4K needs a strong GPU, use Auto on phones.</div></div>`;
+        <div class="note">Google 3D buildings: enable “Map Tiles API”. CUBE STREET ENGINE also needs “Maps JavaScript API” enabled for this key. If Street View does not load, check both APIs, billing, and key restrictions in Google Cloud Console. Cesium ion: free account at ion.cesium.com → Access Tokens → copy the default token; it streams the same Google Photorealistic 3D Tiles. 4K needs a strong GPU, use Auto on phones.</div></div>`;
   } else if (G.tab === 'controls') {
     html = `<div class="row"><label>Tilt steering</label>${seg('tilt', [[false, 'Off'], [true, 'On (tilt phone)']], S.tilt)}</div>
       <div class="row"><label>Tilt range</label>${slider('tiltRange', 12, 50, 1, S.tiltRange, (v) => v + '°')}</div>
@@ -321,6 +321,15 @@ async function setCategory(cat) {
 // delegated lobby events
 document.addEventListener('click', async (e) => {
   const t = e.target;
+  if (t.closest?.('#streetEngineBtn')) {
+    if (!(S.apiKey || '').trim()) {
+      G.tab = 'graphics'; buildLobby();
+      $('apiKey')?.focus();
+      return;
+    }
+    openSV();
+    return;
+  }
   const cat = t.closest?.('[data-cat]');
   if (cat) { await setCategory(cat.dataset.cat); return; }
   const ac = t.closest?.('[data-ac]');
