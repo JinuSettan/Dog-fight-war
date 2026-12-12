@@ -2,6 +2,7 @@
 // Panorama imagery stays inside Google's Street View viewer. Movement between sparse
 // checkpoints is presented as a zoom-through transition; it is a visual illusion,
 // not reconstructed continuous road geometry.
+import { StreetCarPhysics } from './street-car-physics.js';
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const angleDelta = (a, b) => ((b - a + 540) % 360) - 180;
 const easeInOut = (t) => t * t * (3 - 2 * t);
