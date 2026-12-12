@@ -23,6 +23,9 @@ export class StreetDriveEngine {
     this.checkpointMeters = 12;
     this.physics = new StreetCarPhysics({ maxSpeedKmh: 72, wheelbaseM: 2.85, massKg: 1730 });
     this.maxSpeed = 72;
+    this.baseZoom = 0;
+    this.cameraZoom = 0;
+    this.maxDriveZoom = 0.45;
 
     this._tick = this._tick.bind(this);
   }
@@ -39,6 +42,8 @@ export class StreetDriveEngine {
     this.active = true;
     this.throttle = true;
     this.heading = pano.getPov().heading;
+    this.baseZoom = typeof pano.getZoom === 'function' ? pano.getZoom() : 0;
+    this.cameraZoom = this.baseZoom;
     this.physics.headingRad = this.heading * Math.PI / 180;
     this.last = performance.now();
     this.accumulator = 0;
@@ -120,14 +125,23 @@ export class StreetDriveEngine {
       this.heading = pov.heading;
       this.physics.headingRad = this.heading * Math.PI / 180;
     }
-    // Keep the panorama still between checkpoints. Steering selects the
-    // next mapped link; the camera updates only in response to steering.
+    // Animate only the official viewer camera. Zoom is a mathematical,
+    // speed-linked POV change; panorama pixels are never read or modified.
     if (Math.abs(this.steer) > 0.001 || Math.abs(dynamics.yawRate) > 0.001) {
       this.heading = (dynamics.headingRad * 180 / Math.PI + 360) % 360;
       pano.setPov({ heading: this.heading, pitch: pov.pitch });
     } else {
       this.heading = pov.heading;
       this.physics.headingRad = this.heading * Math.PI / 180;
+    }
+
+    if (typeof pano.setZoom === 'function' && typeof pano.getZoom === 'function') {
+      const speedRatio = clamp(dynamics.speedMps / this.physics.maxSpeedMps, 0, 1);
+      const targetZoom = this.baseZoom + this.maxDriveZoom * speedRatio;
+      // Smooth camera updates at the engine's fixed 30 Hz simulation cadence.
+      const blend = 1 - Math.exp(-5 * dt);
+      this.cameraZoom += (targetZoom - this.cameraZoom) * blend;
+      if (Math.abs(this.cameraZoom - pano.getZoom()) > 0.001) pano.setZoom(this.cameraZoom);
     }
 
     this.distance += dynamics.speedMps * dt;
