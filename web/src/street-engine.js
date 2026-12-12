@@ -28,6 +28,10 @@ export class StreetDriveEngine {
     // simulation step; the Google viewer controls its own actual render cadence.
     this.zoomPeak = 2.2;
     this.cruiseZoom = 0;
+    this.zoomMin = 0.12;
+    this.zoomMax = 0.72;
+    this.cameraZoom = this.cruiseZoom;
+    this.zoomSmoothing = 5;
     this.transitionMs = 460;
     this.transition = null;
     this.panoChangedListener = null;
@@ -67,6 +71,12 @@ export class StreetDriveEngine {
     this.panoChangedListener = null;
   }
 
+  _speedZoom() {
+    // Faster driving widens the view; slower driving brings the view slightly closer.
+    const speedRatio = clamp(this.speed / this.maxSpeed, 0, 1);
+    return this.zoomMax - speedRatio * (this.zoomMax - this.zoomMin);
+  }
+
   _beginZoomOut(now) {
     const pano = this.getPanorama();
     if (!pano) { this.transition = null; return; }
@@ -74,7 +84,7 @@ export class StreetDriveEngine {
       phase: 'zoom-out',
       started: now,
       from: pano.getZoom?.() ?? this.zoomPeak,
-      to: this.cruiseZoom,
+      to: this._speedZoom(),
     };
   }
 
@@ -153,7 +163,8 @@ export class StreetDriveEngine {
       // Some API/mock implementations update synchronously without an event.
       if (pano.getPano?.() === link.pano && !this.panoChangedListener) this._beginZoomOut(now);
     } else {
-      pano.setZoom?.(this.cruiseZoom);
+      pano.setZoom?.(tr.to);
+      this.cameraZoom = tr.to;
       this.transition = null;
     }
   }
@@ -183,8 +194,9 @@ export class StreetDriveEngine {
     const pov = pano.getPov();
     if (this.heading === null) this.heading = pov.heading;
     if (this.steer) {
+      // Apply steering every fixed simulation frame so the panorama camera turns smoothly.
       this.heading = (this.heading + this.steer * 38 * dt + 360) % 360;
-      if ((this.frame++ % 2) === 0) pano.setPov({ heading: this.heading, pitch: pov.pitch });
+      pano.setPov({ heading: this.heading, pitch: pov.pitch });
     } else if (!this.transition) {
       this.heading = pov.heading;
     }
@@ -192,6 +204,12 @@ export class StreetDriveEngine {
     if (this.transition) {
       this._updateTransition(pano, now);
     } else {
+      // Smoothly adapt Street View zoom to vehicle speed without extracting or
+      // modifying panorama pixels. The viewer continues rendering its own imagery.
+      const targetZoom = this._speedZoom();
+      const blend = 1 - Math.exp(-this.zoomSmoothing * dt);
+      this.cameraZoom += (targetZoom - this.cameraZoom) * blend;
+      pano.setZoom?.(this.cameraZoom);
       this.distance += (this.speed / 3.6) * dt;
       if (this.distance >= this.checkpointMeters) {
         this.distance %= this.checkpointMeters;
