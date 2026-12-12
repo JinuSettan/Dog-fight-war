@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadGLTF } from './walker.js';
 import { World, RUNWAY_Y } from './world.js';
 import { createAircraft } from './models.js';
 import { FlightModel } from './physics.js';
@@ -223,7 +224,14 @@ function buildLobby() {
       ${characterRow(seg)}
       <div class="note">Runway: hold throttle (W) → at rotate speed pull back (↓) → gear up (G).<br>Final approach: follow the pink ILS cross to the runway, flare gently and brake (B).</div>`;
   } else if (G.tab === 'graphics') {
-    html = `<div class="row"><label>Resolution</label><div class="seg" data-seg="resolution">${RESOLUTIONS.map((r) => `<button data-v="${r.id}" class="${S.resolution === r.id ? 'on' : ''}">${r.name}</button>`).join('')}</div></div>
+    html = `<div class="card" style="cursor:default;border-color:var(--acc)">
+        <h3><span>CUBE STREET ENGINE · PRIVATE DRIVE</span><span>KEY SETUP</span></h3>
+        <p>Street View uses a separate Google Maps JavaScript API key. This key is not the 3D Tiles key.</p>
+        <div class="row" style="margin:8px 0"><label>Street View API key</label><input type="password" id="streetViewKey" value="\${S.streetViewKey || ''}" placeholder="Paste Street View key" autocomplete="off" spellcheck="false" style="flex:1;min-width:0"><button class="btn" type="button" id="toggleStreetKey">👁</button></div>
+        <div class="row" style="margin:8px 0"><button class="btn pri" id="saveStreetViewKey" type="button" style="width:100%">SAVE / APPLY STREET VIEW KEY</button></div>
+        <div class="note" id="streetKeyStatus">Key is saved in local app settings, not encrypted secure storage. Restrict it in Google Cloud. Never share it.</div>
+      </div>
+      <div class="row"><label>Resolution</label><div class="seg" data-seg="resolution">${RESOLUTIONS.map((r) => `<button data-v="${r.id}" class="${S.resolution === r.id ? 'on' : ''}">${r.name}</button>`).join('')}</div></div>
       <div class="row"><label>Map detail</label>${seg('tileQuality', TILE_QUALITY.map((q) => [q.id, q.name]), S.tileQuality)}</div>
       <div class="row"><label>Airport 3D</label>${seg('scenery', [['auto', 'Auto'], ['on', 'Always'], ['off', 'Off']], S.scenery)}</div>
       <div class="row"><label>Clouds</label>${slider('clouds', 0, 1, 0.05, S.clouds, (v) => Math.round(v * 100) + '%')}</div>
@@ -240,11 +248,7 @@ function buildLobby() {
         <div class="row" style="margin:4px 0"><label>Google Maps<br>Tiles API key</label><input type="password" id="apiKey" value="${S.apiKey || ''}" placeholder="AIza…" autocomplete="off" spellcheck="false"></div>
         <div class="row" style="margin:4px 0"><label>Talk key<br>(people chat)</label><input type="password" id="talkKey" value="${S.geminiKey || ''}" placeholder="AQ.…" autocomplete="off" spellcheck="false"></div>
         <div class="row" style="margin:4px 0"><label>Cesium ion<br>token (free)</label><input type="password" id="ionKey" value="${S.ionToken || ''}" placeholder="eyJ…" autocomplete="off" spellcheck="false"></div>
-        <h3 style="margin-top:14px">CUBE STREET ENGINE · Street View</h3>
-        <p>Separate Google key for the Maps JavaScript API / Street View. This is not the 3D Tiles key.</p>
-        <div class="row" style="margin:4px 0"><label>Street View<br>API key</label><input type="password" id="streetViewKey" value="${S.streetViewKey || ''}" placeholder="Paste Street View key" autocomplete="off" spellcheck="false" style="flex:1;min-width:0"><button class="btn" type="button" id="toggleStreetKey" aria-label="Show or hide Street View API key">👁</button></div>
-        <div class="row" style="margin:4px 0"><button class="btn pri" id="applyKey">Save keys</button></div>
-        <div class="note">Street View requires Maps JavaScript API enabled on this key, billing if required, and suitable API-key restrictions. The key is masked in this field but saved in this app's local settings; it is not encrypted secure storage. Restrict it in Google Cloud and never share it. Google 3D Tiles separately requires Map Tiles API.</div></div>`;
+        <div class="row" style="margin:4px 0"><button class="btn pri" id="applyKey">Save 3D Tiles / other keys</button></div></div>`;
   } else if (G.tab === 'controls') {
     html = `<div class="row"><label>Tilt steering</label>${seg('tilt', [[false, 'Off'], [true, 'On (tilt phone)']], S.tilt)}</div>
       <div class="row"><label>Tilt range</label>${slider('tiltRange', 12, 50, 1, S.tiltRange, (v) => v + '°')}</div>
@@ -269,6 +273,7 @@ function buildLobby() {
   if (G.tab === 'flight') { renderDests(''); $('destSearch').oninput = (e) => renderDests(e.target.value); }
   if (G.tab === 'graphics') {
     $('applyKey').onclick = applyKey;
+    $('saveStreetViewKey').onclick = saveStreetViewKey;
     $('toggleStreetKey').onclick = () => { const field = $('streetViewKey'); const show = field.type === 'password'; field.type = show ? 'text' : 'password'; $('toggleStreetKey').textContent = show ? '🙈' : '👁'; };
   }
   updateTileStatus();
@@ -303,8 +308,15 @@ function updateTileStatus() {
   else b.textContent = 'Offline demo terrain (no key)';
 }
 
+function saveStreetViewKey() {
+  const key = $('streetViewKey')?.value.trim() || '';
+  if (!key) { $('streetKeyStatus').textContent = 'Paste your Google Maps JavaScript API key first.'; $('streetKeyStatus').style.color = 'var(--acc2)'; return; }
+  S.streetViewKey = key; saveSettings(S);
+  $('streetKeyStatus').textContent = 'Street View key saved. Tap CUBE STREET ENGINE to open the garage.';
+  $('streetKeyStatus').style.color = 'var(--ok)';
+}
 function applyKey() {
-  S.apiKey = $('apiKey').value.trim(); S.ionToken = $('ionKey').value.trim(); S.geminiKey = ($('talkKey') ? $('talkKey').value.trim() : S.geminiKey); S.streetViewKey = $('streetViewKey') ? $('streetViewKey').value.trim() : (S.streetViewKey || ''); saveSettings(S);
+  S.apiKey = $('apiKey').value.trim(); S.ionToken = $('ionKey').value.trim(); S.geminiKey = ($('talkKey') ? $('talkKey').value.trim() : S.geminiKey); saveSettings(S);
   G.world.s = S; G.world.setupTiles();
   G.world.setAirport(airportOf(S.airport), tune());
 }
@@ -328,14 +340,11 @@ async function setCategory(cat) {
 document.addEventListener('click', async (e) => {
   const t = e.target;
   if (t.closest?.('#streetEngineBtn')) {
-    if (!(S.streetViewKey || '').trim()) {
-      G.tab = 'graphics'; buildLobby();
-      $('streetViewKey')?.focus();
-      return;
-    }
-    openSV();
-    return;
+    if (!(S.streetViewKey || '').trim()) { G.tab = 'graphics'; buildLobby(); $('streetViewKey')?.focus(); return; }
+    openStreetGarage(); return;
   }
+  if (t.closest?.('#garageBack')) { closeStreetGarage(); return; }
+  if (t.closest?.('#garagePlay')) { closeStreetGarage(); openSV(); return; }
   const cat = t.closest?.('[data-cat]');
   if (cat) { await setCategory(cat.dataset.cat); return; }
   const ac = t.closest?.('[data-ac]');
@@ -796,6 +805,28 @@ const sv = new StreetView({ root: $('sv'), pano: $('svPano'), map: $('svMap'), m
   onChange: () => $('svDrop').classList.toggle('hidden', !G.walk.active),
   onDriveHud: ({ speed, message }) => { $('svDash').textContent = Math.round(speed) + ' km/h'; if (message) sv.say(message); else if (sv.el.msg.textContent === 'End of mapped street' || sv.el.msg.textContent === 'Turn toward a mapped Street View link') sv.say(''); },
 });
+
+let garageModel=null, garageRenderer=null, garageScene=null, garageCamera=null, garageFrame=0;
+async function openStreetGarage(){
+  $('streetGarage').classList.remove('hidden'); $('lobby').classList.add('hidden'); $('touch').classList.add('hidden');
+  if(!garageRenderer){
+    garageRenderer=new THREE.WebGLRenderer({canvas:$('garageCanvas'),antialias:true,alpha:true});
+    garageRenderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5)); garageRenderer.outputColorSpace=THREE.SRGBColorSpace;
+    garageScene=new THREE.Scene(); garageScene.background=new THREE.Color(0x101b2a);
+    garageCamera=new THREE.PerspectiveCamera(34,1,.1,100); garageCamera.position.set(4.8,2.5,5.8); garageCamera.lookAt(0,.8,0);
+    garageScene.add(new THREE.HemisphereLight(0xddeeff,0x253044,2));
+    const key=new THREE.DirectionalLight(0xffffff,2.4); key.position.set(4,7,5); garageScene.add(key);
+    const floor=new THREE.Mesh(new THREE.CircleGeometry(4,48),new THREE.MeshStandardMaterial({color:0x18283a,roughness:.78})); floor.rotation.x=-Math.PI/2; floor.position.y=-.03; garageScene.add(floor);
+  }
+  try{if(!garageModel){const gltf=await loadGLTF('models/props/car_m3.glb');garageModel=gltf.scene;garageScene.add(garageModel);} $('garageStatus').textContent='BMW M3 READY';}
+  catch(err){console.warn('BMW M3 garage preview failed',err);$('garageStatus').textContent='BMW M3 model could not load: '+(err.message||err);}
+  resizeGarage();
+  if(!garageFrame){const draw=()=>{garageFrame=requestAnimationFrame(draw);if(garageModel)garageModel.rotation.y+=.0025;garageRenderer.render(garageScene,garageCamera);};garageFrame=requestAnimationFrame(draw);}
+}
+function resizeGarage(){if(!garageRenderer||$('streetGarage').classList.contains('hidden'))return;const c=$('garageCanvas'),w=Math.max(1,c.clientWidth),h=Math.max(1,c.clientHeight);garageRenderer.setSize(w,h,false);garageCamera.aspect=w/h;garageCamera.updateProjectionMatrix();}
+function closeStreetGarage(){$('streetGarage').classList.add('hidden');$('lobby').classList.remove('hidden');if(garageFrame)cancelAnimationFrame(garageFrame);garageFrame=0;}
+addEventListener('resize',resizeGarage);
+
 function openSV(lat, lon) {
   if (lat == null) {
     const ll = G.walk.active ? G.world.sceneToLatLon(G.walk.pos.x, G.walk.pos.z) : null;
