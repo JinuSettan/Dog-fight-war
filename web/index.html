@@ -89,15 +89,22 @@
   @media (max-width: 760px) { #lobby .side { width:100vw; background:rgba(6,10,16,.84); } .fly { bottom:12px; right:12px; } .fly button { padding:13px 26px; font-size:17px; } }
 </style>
 <style>
-  #sv { position:fixed; inset:0; z-index:12; background:#000; } #sv.hidden { display:none; }
-  #svPano { position:absolute; left:0; right:0; top:0; height:62%; } #svMap { position:absolute; left:0; right:0; bottom:0; height:38%; }
+  #sv { position:fixed; inset:0; z-index:12; background:#000; overflow:hidden; } #sv.hidden { display:none; }
+  #svPano { position:absolute; inset:0; width:100%; height:100%; }
+  #svMap { position:absolute; left:max(10px,env(safe-area-inset-left)); bottom:calc(82px + env(safe-area-inset-bottom)); width:clamp(88px,22vw,124px); height:clamp(88px,22vw,124px); z-index:4; border:2px solid rgba(255,255,255,.8); border-radius:10px; overflow:hidden; box-shadow:0 3px 14px rgba(0,0,0,.65); opacity:.92; }
+  #svMap .gm-style-cc, #svMap button[aria-label*='Keyboard'] { display:none !important; }
   #svBar { position:absolute; top:max(10px, env(safe-area-inset-top)); left:10px; right:66px; display:flex; gap:6px; z-index:3; }
   #svBar input { flex:1; min-width:0; font-size:15px; padding:8px 10px; border-radius:18px; border:0; background:rgba(30,34,40,.82); color:#fff; }
   #svBar button, #svX, #svDrop { border:0; border-radius:18px; padding:8px 14px; background:rgba(30,34,40,.85); color:#fff; font:700 14px system-ui; }
   #svX { position:absolute; top:max(10px, env(safe-area-inset-top)); right:10px; z-index:3; width:46px; height:36px; padding:0; font-size:18px; }
-  #svDrop { position:absolute; left:10px; top:calc(62% - 52px); z-index:3; background:#0a6b78; }
-  #svDrive { position:absolute; right:14px; top:calc(62% - 84px); z-index:3; width:68px; height:68px; border-radius:50%; background:rgba(26,115,232,.85); color:#fff; display:flex; align-items:center; justify-content:center; font:700 12px system-ui; text-align:center; touch-action:none; user-select:none; -webkit-user-select:none; }
+  #svView { position:absolute; top:max(52px, calc(env(safe-area-inset-top) + 52px)); right:10px; z-index:5; border:1px solid rgba(255,255,255,.3); border-radius:16px; padding:8px 12px; background:rgba(20,28,38,.9); color:#fff; font:800 11px system-ui; }
+  #svDrop { position:absolute; left:10px; top:calc(100% - 154px); z-index:5; background:#0a6b78; }
+  #svDrive { position:static; z-index:1; width:auto; min-width:78px; height:52px; border-radius:12px; background:rgba(26,115,232,.9); color:#fff; display:flex; align-items:center; justify-content:center; font:800 12px system-ui; text-align:center; touch-action:none; user-select:none; -webkit-user-select:none; }
   #svMsg { position:absolute; left:50%; top:30%; transform:translateX(-50%); max-width:82vw; padding:10px 16px; background:rgba(0,0,0,.7); color:#fff; border-radius:10px; font:600 15px system-ui; text-align:center; z-index:2; display:none; }
+  #svDash { position:absolute; right:10px; top:calc(env(safe-area-inset-top) + 10px); z-index:5; padding:7px 12px; border-radius:10px; background:rgba(10,18,28,.86); color:#fff; font:800 17px/1.2 system-ui; font-variant-numeric:tabular-nums; border:1px solid rgba(255,255,255,.18); }
+  #svControls { position:absolute; left:10px; right:10px; bottom:max(10px,env(safe-area-inset-bottom)); display:flex; justify-content:flex-end; align-items:center; gap:8px; z-index:5; pointer-events:none; }
+  #svControls button { pointer-events:auto; flex:1; max-width:92px; min-width:0; min-height:52px; border:1px solid rgba(255,255,255,.3); border-radius:12px; background:rgba(20,28,38,.9); color:#fff; font:900 13px system-ui; touch-action:none; box-shadow:0 2px 10px rgba(0,0,0,.3); }
+  #svControls #svDrive { flex:1.15; max-width:110px; }
   #bSv { left:76px; top:calc(34% + 176px); width:52px; height:52px; font-size:20px; }
 </style>
 <style>
@@ -105,6 +112,14 @@
   #mini.hidden { display:none; } @media (pointer:coarse) { #mini { bottom:19%; } }
   #mini #miniC { position:static; inset:auto; width:100%; height:auto; aspect-ratio:1; display:block; box-shadow:0 2px 8px rgba(0,0,0,.6); border-radius:7px; }
   #mini .mb { height:7px; margin-top:4px; background:rgba(0,0,0,.65); border:1px solid rgba(0,0,0,.9); border-radius:2px; overflow:hidden; } #mini .mb i { display:block; height:100%; width:0; background:#4cc35a; } #mini .mb.a i { background:#f2c94c; }
+</style>
+<style>
+#streetGarage{position:fixed;inset:0;z-index:19;background:radial-gradient(ellipse at 50% 35%,#263c55 0%,#101a28 58%,#070c13 100%);color:#fff}
+.garage-shell{width:100%;height:100%;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+.garage-top{display:flex;align-items:center;gap:18px;min-height:54px}.garage-top div{display:flex;flex-direction:column;letter-spacing:.14em}.garage-top small{color:#8fa6bf;font-size:10px}
+#garageCanvas{width:100%;flex:1;min-height:0;display:block}.garage-info{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 4px 4px}
+.garage-info h2{margin:0;font-size:clamp(24px,5vw,38px);letter-spacing:.12em}.garage-info p{margin:4px 0;color:#9eb2c9;font-size:12px}#garageStatus{color:#7dffa0;font-size:11px;font-weight:700}
+#garagePlay{min-width:120px;min-height:52px;font-size:17px;font-weight:900;letter-spacing:.12em}
 </style>
 </head>
 <body>
@@ -120,6 +135,7 @@
   <div class="side">
     <div class="brand"><h1>DOG<b>FIGHT</b> WAR</h1><small id="brandSub">real-world jet combat</small></div>
     <div class="cat" id="cat"><button data-cat="war">⚔ WAR · fighter jets</button><button data-cat="airline">✈ AIRLINE · passengers</button></div>
+    <div class="row" style="margin:2px 0 8px"><button class="btn pri" id="streetEngineBtn" style="width:100%;padding:11px;font-weight:900;letter-spacing:.04em">🚗 CUBE STREET ENGINE · PRIVATE DRIVE</button></div>
     <div class="tabs" id="tabs"></div>
     <div class="pane" id="pane"></div>
   </div>
@@ -138,9 +154,14 @@
 
 <div id="loading" class="overlay hidden"><div class="modal"><h2 id="loadTitle">Loading</h2><div class="note" id="loadNote">Streaming 3D map tiles…</div><div class="loadbar"><i id="loadBar"></i></div><div class="note" id="loadSub"></div></div></div>
 <div id="mini" class="hidden"><canvas id="miniC"></canvas><div class="mb"><i id="miniHp"></i></div><div class="mb a"><i id="miniAm"></i></div></div>
+<div id="streetGarage" class="hidden"><div class="garage-shell">
+  <div class="garage-top"><button class="btn" id="garageBack">← BACK</button><div><b>CUBE STREET ENGINE</b><small>PRIVATE DRIVE GARAGE</small></div></div>
+  <canvas id="garageCanvas"></canvas>
+  <div class="garage-info"><div><h2>BMW M3</h2><p>Street View driving · 360° panorama navigation</p><span id="garageStatus">Loading BMW M3…</span></div><button class="btn pri" id="garagePlay">PLAY →</button></div>
+</div></div>
 <div id="sv" class="hidden"><div id="svPano"></div><div id="svMap"></div><div id="svMsg"></div>
   <div id="svBar"><input id="svIn" placeholder="lat, lon  (paste from Google Maps)" autocomplete="off" spellcheck="false"><button id="svGoTo">Go</button></div>
-  <button id="svX">✕</button><button id="svDrop" class="hidden">🚶 Drop me here</button><div id="svDrive">🚗<br>HOLD</div></div>
+  <button id="svX">✕</button><button id="svView">VIEW: COCKPIT</button><button id="svDrop" class="hidden">🚶 Drop me here</button><div id="svDash">0 km/h</div><div id="svControls"><button id="svLeft">STEER ◀</button><button id="svRight">STEER ▶</button><button id="svBrake">BRAKE</button><button id="svDrive">ACCEL</button></div></div>
 <div id="pause" class="overlay hidden"><div class="modal"><h2>PAUSED</h2><div class="btns"><button class="btn pri" id="pResume">Resume</button><button class="btn" id="pRestart">Restart</button><button class="btn" id="pLobby">Lobby</button></div></div></div>
 <div id="debrief" class="overlay hidden"><div class="modal"><h2 id="dbTitle"></h2><div class="big" id="dbBig"></div><div class="note" id="dbSub"></div><div class="grid" id="dbGrid"></div><div class="btns"><button class="btn pri" id="dRetry">Fly again</button><button class="btn" id="dWalk">🚶 Walk around</button><button class="btn" id="dLobby">Lobby</button></div></div></div>
 <div id="boot"><div style="font-size:22px;letter-spacing:.2em;font-weight:800">DOG<span style="color:#ff6a4a">FIGHT</span> WAR</div><div class="note" id="bootNote">Starting…</div></div>

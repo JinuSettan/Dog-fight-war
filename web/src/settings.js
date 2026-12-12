@@ -4,6 +4,7 @@ const isTouch = typeof window !== 'undefined' && ('ontouchstart' in window || na
 
 export const defaults = {
   apiKey: (import.meta.env && import.meta.env.VITE_GOOGLE_MAPS_API_KEY) || '',
+  streetViewKey: (import.meta.env && import.meta.env.VITE_GOOGLE_STREET_VIEW_API_KEY) || '',
   ionToken: (import.meta.env && import.meta.env.VITE_CESIUM_ION_TOKEN) || '',
   geminiKey: (import.meta.env && import.meta.env.VITE_GEMINI_API_KEY) || '',   // people chat (enter in the lobby; never put keys in code)
   category: 'war',           // war | airline

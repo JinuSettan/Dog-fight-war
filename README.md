@@ -83,10 +83,10 @@ sliders; they are saved per airport.
 * Low FPS on phone: Lobby → Graphics → resolution Auto, Map detail Low.
 * Build failing: open the failed step in the Actions log.
 
-## Street View mode
-Press **I** (or the 📍 button while on foot), or use **Lobby → Airport → 📍 Street View**. Google's own Street View viewer opens in an overlay with a coverage map below.
-Tap the arrows to walk the street, hold **🚗** to "drive" along the road, paste `lat, lon` (or a Google Maps link) to jump anywhere, and **🚶 Drop me here** to put your character at that spot on the 3D map.
-Needs the **Maps JavaScript API** enabled for your Google key (Google Cloud console → APIs & Services). Street View imagery is shown only inside Google's viewer (their terms).
+## CUBE STREET ENGINE / Street View mode
+Use **Lobby → 🚗 CUBE STREET ENGINE · PRIVATE DRIVE** to open the private driving simulator directly, or press **I** (or the 📍 button while on foot), or use **Lobby → Airport → 📍 Street View**. The lobby shortcut uses the saved Google Maps API key and opens Street View at the currently selected airport. If no key is saved, it opens Lobby → Graphics so you can add one. Google's own Street View viewer opens in an overlay with a coverage map below.
+The BMW M3 cockpit overlay reuses the interior and window materials from `models/props/car_m3.glb`; **COCKPIT ON/OFF** toggles it over the panorama. Hold **🚗 GAS** to drive between mapped panorama checkpoints; use **◀ / ▶** to steer the Street View heading and **BRAKE** to slow down. Keyboard: **W / ↑** accelerate, **S / ↓** brake, **A / ←** and **D / →** steer. The private driving controller updates at a capped 30 Hz; movement still advances between discrete Google Street View links, so it is a checkpoint-based simulator, not continuous 3D road physics. The cockpit is a separate transparent 3D overlay, not a reconstructed or composited Google Street View vehicle. Paste `lat, lon` (or a Google Maps link) to jump anywhere, and **🚶 Drop me here** to put your character at that spot on the 3D map.
+Needs the **Maps JavaScript API** enabled for your Google key (Google Cloud console → APIs & Services). Street View imagery stays inside Google's own viewer; the controller does not download, extract, alter or re-host panorama imagery.
 
 ## Player character (CC4 "Biker") and weapon grips
 - `web/public/models/people/hero.glb` is the supplied Character Creator 4 FBX, converted without changing its look (same meshes and textures, vest alpha cut-outs kept, textures ≤ 1024 px). The 101 CC4 joints were folded into 15 body bones + 30 finger bones with identity orientation so the game's rig code works. It is the default player (`people.json` → `biker`).
