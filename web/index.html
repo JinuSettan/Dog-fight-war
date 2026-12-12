@@ -110,6 +110,14 @@
   #mini #miniC { position:static; inset:auto; width:100%; height:auto; aspect-ratio:1; display:block; box-shadow:0 2px 8px rgba(0,0,0,.6); border-radius:7px; }
   #mini .mb { height:7px; margin-top:4px; background:rgba(0,0,0,.65); border:1px solid rgba(0,0,0,.9); border-radius:2px; overflow:hidden; } #mini .mb i { display:block; height:100%; width:0; background:#4cc35a; } #mini .mb.a i { background:#f2c94c; }
 </style>
+<style>
+#streetGarage{position:fixed;inset:0;z-index:19;background:radial-gradient(ellipse at 50% 35%,#263c55 0%,#101a28 58%,#070c13 100%);color:#fff}
+.garage-shell{width:100%;height:100%;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+.garage-top{display:flex;align-items:center;gap:18px;min-height:54px}.garage-top div{display:flex;flex-direction:column;letter-spacing:.14em}.garage-top small{color:#8fa6bf;font-size:10px}
+#garageCanvas{width:100%;flex:1;min-height:0;display:block}.garage-info{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 4px 4px}
+.garage-info h2{margin:0;font-size:clamp(24px,5vw,38px);letter-spacing:.12em}.garage-info p{margin:4px 0;color:#9eb2c9;font-size:12px}#garageStatus{color:#7dffa0;font-size:11px;font-weight:700}
+#garagePlay{min-width:120px;min-height:52px;font-size:17px;font-weight:900;letter-spacing:.12em}
+</style>
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -143,6 +151,11 @@
 
 <div id="loading" class="overlay hidden"><div class="modal"><h2 id="loadTitle">Loading</h2><div class="note" id="loadNote">Streaming 3D map tiles…</div><div class="loadbar"><i id="loadBar"></i></div><div class="note" id="loadSub"></div></div></div>
 <div id="mini" class="hidden"><canvas id="miniC"></canvas><div class="mb"><i id="miniHp"></i></div><div class="mb a"><i id="miniAm"></i></div></div>
+<div id="streetGarage" class="hidden"><div class="garage-shell">
+  <div class="garage-top"><button class="btn" id="garageBack">← BACK</button><div><b>CUBE STREET ENGINE</b><small>PRIVATE DRIVE GARAGE</small></div></div>
+  <canvas id="garageCanvas"></canvas>
+  <div class="garage-info"><div><h2>BMW M3</h2><p>Street View driving · 360° panorama navigation</p><span id="garageStatus">Loading BMW M3…</span></div><button class="btn pri" id="garagePlay">PLAY →</button></div>
+</div></div>
 <div id="sv" class="hidden"><div id="svPano"></div><div id="svMap"></div><div id="svMsg"></div>
   <div id="svBar"><input id="svIn" placeholder="lat, lon  (paste from Google Maps)" autocomplete="off" spellcheck="false"><button id="svGoTo">Go</button></div>
   <button id="svX">✕</button><button id="svCockpit">COCKPIT ON</button><button id="svDrop" class="hidden">🚶 Drop me here</button><div id="svDrive">🚗<br>GAS</div><div id="svDash">0 km/h</div><div id="svControls"><button id="svLeft">◀</button><button id="svBrake">BRAKE</button><button id="svRight">▶</button></div></div>
