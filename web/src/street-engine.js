@@ -1,6 +1,6 @@
 // Private Street View driving controller.
 // Panorama imagery stays inside Google's Street View viewer. Checkpoints switch
-// directly; no app-authored zoom-through or synthetic panorama frames are created.
+// directly; speed-linked zoom and steering pan are camera commands only, never pixel operations.
 import { StreetCarPhysics } from './street-car-physics.js';
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const angleDelta = (a, b) => ((b - a + 540) % 360) - 180;
