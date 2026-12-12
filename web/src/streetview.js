@@ -2,6 +2,8 @@
 // Google's terms only allow Street View inside Google's viewer, so this is an overlay, not part of the 3D scene.
 // Needs the "Maps JavaScript API" enabled for the Google key (Google Cloud console -> APIs).
 
+import { StreetDriveEngine } from './street-engine.js';
+
 let loading = null;
 
 export function loadMaps(key) {
@@ -34,7 +36,8 @@ export class StreetView {
   /** @param els {root, pano, map, msg} DOM elements; @param cb {onChange(lat,lon)} */
   constructor(els, cb = {}) {
     this.el = els; this.cb = cb; this.pano = null; this.map = null; this.marker = null; this.svc = null;
-    this.driveT = null; this.last = null; this.isOpen = false;
+    this.last = null; this.isOpen = false;
+    this.engine = new StreetDriveEngine(() => this.pano, (state) => this.cb.onDriveHud && this.cb.onDriveHud(state));
   }
 
   say(t) { this.el.msg.textContent = t || ''; this.el.msg.style.display = t ? 'block' : 'none'; }
@@ -80,17 +83,10 @@ export class StreetView {
     if (r && r.data && r.data.location && this.pano) this.pano.setPano(r.data.location.pano);
   }
 
-  /** hold the drive button: step to the link that points roughly where you look */
-  driveStart() { if (this.driveT || !this.pano) return; this._step(); this.driveT = setInterval(() => this._step(), 750); }
-  driveStop() { if (this.driveT) clearInterval(this.driveT); this.driveT = null; }
-  _step() {
-    const p = this.pano; if (!p) return;
-    const links = p.getLinks() || []; if (!links.length) return;
-    const h = p.getPov().heading;
-    let best = null, bd = 1e9;
-    for (const l of links) { const d = Math.abs((((l.heading - h) % 360) + 540) % 360 - 180); if (d < bd) { bd = d; best = l; } }
-    if (best && bd < 80) p.setPano(best.pano);
-  }
+  /** Hold the accelerator to move between mapped Street View checkpoints. */
+  driveStart() { if (!this.pano) return; this.engine.start(); }
+  driveStop() { this.engine.stop(); }
+  setInput(input) { this.engine.setInput(input); }
 
-  close() { this.driveStop(); this.isOpen = false; this.el.root.classList.add('hidden'); }
+  close() { this.engine.reset(); this.isOpen = false; this.el.root.classList.add('hidden'); }
 }
