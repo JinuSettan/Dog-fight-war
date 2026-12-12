@@ -855,7 +855,7 @@ function svDrop() {
   G.hud.msg('Dropped at the Street View spot · map loading…', 'info', 3);
 }
 $('svX').onclick = closeSV; $('svDrop').onclick = svDrop;
-$('svCockpit').onclick = () => { const on = sv.toggleCockpit(); $('svCockpit').textContent = on ? 'COCKPIT ON' : 'COCKPIT OFF'; };
+$('svView').onclick = () => { const mode = sv.toggleView(); $('svView').textContent = mode === 'cockpit' ? 'VIEW: COCKPIT' : 'VIEW: EXTERIOR'; };
 $('svGoTo').onclick = () => { const p = parseLatLon($('svIn').value); if (!p) { sv.say('Type: 10.15, 76.40  (or paste a Google Maps link)'); return; } if (sv.pano || sv.map) sv.go(p.lat, p.lon); else openSV(p.lat, p.lon); };
 $('svIn').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('svGoTo').click(); }); $('svIn').addEventListener('keyup', (e) => e.stopPropagation());
 const bindHold = (id, input) => { const el = $(id); el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); sv.setInput(input); }); const stop = () => sv.setInput(Object.fromEntries(Object.keys(input).map((k) => [k, k === 'steer' ? 0 : false]))); for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) el.addEventListener(ev, stop); };
