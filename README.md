@@ -85,8 +85,8 @@ sliders; they are saved per airport.
 
 ## Street View mode
 Press **I** (or the 📍 button while on foot), or use **Lobby → Airport → 📍 Street View**. Google's own Street View viewer opens in an overlay with a coverage map below.
-Tap the arrows to walk the street, hold **🚗** to "drive" along the road, paste `lat, lon` (or a Google Maps link) to jump anywhere, and **🚶 Drop me here** to put your character at that spot on the 3D map.
-Needs the **Maps JavaScript API** enabled for your Google key (Google Cloud console → APIs & Services). Street View imagery is shown only inside Google's viewer (their terms).
+Hold **🚗 GAS** to drive between mapped panorama checkpoints; use **◀ / ▶** to steer the view and **BRAKE** to slow down. Keyboard: **W / ↑** accelerate, **S / ↓** brake, **A / ←** and **D / →** steer. The private driving controller updates at a capped 30 Hz; movement still advances between discrete Google Street View links, so it is a checkpoint-based simulator, not continuous 3D road physics or interpolated imagery. Paste `lat, lon` (or a Google Maps link) to jump anywhere, and **🚶 Drop me here** to put your character at that spot on the 3D map.
+Needs the **Maps JavaScript API** enabled for your Google key (Google Cloud console → APIs & Services). Street View imagery stays inside Google's own viewer; the controller does not download, extract, alter or re-host panorama imagery.
 
 ## Player character (CC4 "Biker") and weapon grips
 - `web/public/models/people/hero.glb` is the supplied Character Creator 4 FBX, converted without changing its look (same meshes and textures, vest alpha cut-outs kept, textures ≤ 1024 px). The 101 CC4 joints were folded into 15 body bones + 30 finger bones with identity orientation so the game's rig code works. It is the default player (`people.json` → `biker`).
