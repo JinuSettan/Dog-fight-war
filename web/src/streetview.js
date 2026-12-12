@@ -3,6 +3,7 @@
 // Needs the "Maps JavaScript API" enabled for the Google key (Google Cloud console -> APIs).
 
 import { StreetDriveEngine } from './street-engine.js';
+import { StreetCockpit } from './street-cockpit.js';
 
 let loading = null;
 
@@ -38,6 +39,7 @@ export class StreetView {
     this.el = els; this.cb = cb; this.pano = null; this.map = null; this.marker = null; this.svc = null;
     this.last = null; this.isOpen = false;
     this.engine = new StreetDriveEngine(() => this.pano, (state) => this.cb.onDriveHud && this.cb.onDriveHud(state));
+    this.cockpit = new StreetCockpit(this.el.root);
   }
 
   say(t) { this.el.msg.textContent = t || ''; this.el.msg.style.display = t ? 'block' : 'none'; }
@@ -45,6 +47,7 @@ export class StreetView {
   async open(lat, lon, key) {
     this.isOpen = true; this.el.root.classList.remove('hidden'); this.say('Loading Street View…');
     try { await loadMaps(key); } catch (e) { this.say(e.message); return false; }
+    this.cockpit.open().catch((e) => { console.warn('BMW M3 cockpit unavailable', e); });
     return this.go(lat, lon);
   }
 
@@ -87,6 +90,7 @@ export class StreetView {
   driveStart() { if (!this.pano) return; this.engine.start(); }
   driveStop() { this.engine.stop(); }
   setInput(input) { this.engine.setInput(input); }
+  toggleCockpit() { return this.cockpit.toggle(); }
 
-  close() { this.engine.reset(); this.isOpen = false; this.el.root.classList.add('hidden'); }
+  close() { this.engine.reset(); this.cockpit.close(); this.isOpen = false; this.el.root.classList.add('hidden'); }
 }
