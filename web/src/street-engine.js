@@ -1,0 +1,112 @@
+// Private Street View driving controller. The Google panorama remains inside Google's
+// own viewer; this module controls speed, steering input and discrete panorama checkpoints.
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const angleDelta = (a, b) => ((b - a + 540) % 360) - 180;
+
+export class StreetDriveEngine {
+  constructor(getPanorama, onHud = () => {}) {
+    this.getPanorama = getPanorama;
+    this.onHud = onHud;
+    this.speed = 0;
+    this.heading = null;
+    this.throttle = false;
+    this.brake = false;
+    this.steer = 0;
+    this.distance = 0;
+    this.active = false;
+    this.raf = 0;
+    this.last = 0;
+    this.frame = 0;
+    this.checkpointMeters = 12;
+    this.maxSpeed = 72;
+    this._tick = this._tick.bind(this);
+  }
+
+  setInput({ throttle, brake, steer } = {}) {
+    if (throttle !== undefined) this.throttle = !!throttle;
+    if (brake !== undefined) this.brake = !!brake;
+    if (steer !== undefined) this.steer = clamp(Number(steer) || 0, -1, 1);
+  }
+
+  start() {
+    const pano = this.getPanorama();
+    if (!pano) return;
+    this.active = true;
+    this.throttle = true;
+    this.last = performance.now();
+    if (!this.raf) this.raf = requestAnimationFrame(this._tick);
+  }
+
+  stop() {
+    this.throttle = false;
+    this.brake = false;
+    if (this.speed < 1) {
+      this.active = false;
+      if (this.raf) cancelAnimationFrame(this.raf);
+      this.raf = 0;
+    }
+  }
+
+  reset() {
+    this.active = false;
+    this.throttle = this.brake = false;
+    this.steer = 0;
+    this.speed = 0;
+    this.distance = 0;
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.onHud({ speed: 0, active: false });
+  }
+
+  _nextCheckpoint(pano) {
+    const links = pano.getLinks?.() || [];
+    if (!links.length) {
+      this.speed = 0;
+      this.onHud({ speed: this.speed, active: this.active, message: 'End of mapped street' });
+      return;
+    }
+    const pov = pano.getPov();
+    const target = this.heading ?? pov.heading;
+    let best = null, bestError = Infinity;
+    for (const link of links) {
+      const error = Math.abs(angleDelta(target, link.heading));
+      if (error < bestError) { best = link; bestError = error; }
+    }
+    if (best && bestError < 95) pano.setPano(best.pano);
+    else {
+      this.speed = 0;
+      this.onHud({ speed: this.speed, active: this.active, message: 'Turn toward a mapped Street View link' });
+    }
+  }
+
+  _tick(now) {
+    this.raf = 0;
+    if (!this.active) return;
+    const pano = this.getPanorama();
+    if (!pano) { this.reset(); return; }
+    const dt = clamp((now - this.last) / 1000, 0, 0.05);
+    this.last = now;
+
+    if (this.throttle) this.speed += 18 * dt;
+    else this.speed -= 3.2 * dt;
+    if (this.brake) this.speed -= 34 * dt;
+    this.speed = clamp(this.speed, 0, this.maxSpeed);
+
+    const pov = pano.getPov();
+    if (this.heading === null) this.heading = pov.heading;
+    if (this.steer) {
+      this.heading = (this.heading + this.steer * 38 * dt + 360) % 360;
+      if ((this.frame++ % 2) === 0) pano.setPov({ heading: this.heading, pitch: pov.pitch });
+    } else {
+      this.heading = pov.heading;
+    }
+
+    this.distance += (this.speed / 3.6) * dt;
+    if (this.distance >= this.checkpointMeters) {
+      this.distance %= this.checkpointMeters;
+      this._nextCheckpoint(pano);
+    }
+    this.onHud({ speed: this.speed, active: this.active });
+    this.raf = requestAnimationFrame(this._tick);
+  }
+}
