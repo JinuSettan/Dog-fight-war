@@ -91,6 +91,11 @@ export class StreetDriveEngine {
     else this.speed -= 3.2 * dt;
     if (this.brake) this.speed -= 34 * dt;
     this.speed = clamp(this.speed, 0, this.maxSpeed);
+    if (this.speed < 0.2 && !this.throttle && !this.brake) {
+      this.speed = 0; this.active = false;
+      this.onHud({ speed: 0, active: false });
+      return;
+    }
 
     const pov = pano.getPov();
     if (this.heading === null) this.heading = pov.heading;
