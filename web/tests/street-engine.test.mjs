@@ -1,10 +1,23 @@
 import assert from 'node:assert/strict';
 import { StreetDriveEngine } from '../src/street-engine.js';
+import { StreetCarPhysics } from '../src/street-car-physics.js';
 
 let nextFrameId = 1;
 globalThis.requestAnimationFrame = () => nextFrameId++;
 globalThis.cancelAnimationFrame = () => {};
 globalThis.window = { google: { maps: { event: { removeListener() {} } } } };
+
+const carPhysics = new StreetCarPhysics();
+for (let i = 0; i < 120; i++) carPhysics.update({ throttle: true }, 1 / 120);
+assert.ok(carPhysics.speedMps > 2, 'engine force should accelerate the car');
+const beforeBrake = carPhysics.speedMps;
+for (let i = 0; i < 30; i++) carPhysics.update({ brake: true }, 1 / 120);
+assert.ok(carPhysics.speedMps < beforeBrake, 'brakes should reduce speed');
+const beforeTurn = carPhysics.headingRad;
+for (let i = 0; i < 30; i++) carPhysics.update({ steer: 1 }, 1 / 120);
+assert.ok(carPhysics.headingRad > beforeTurn, 'right steering should create positive yaw');
+assert.ok(Math.abs(carPhysics.lateralAccel) <= 0.96 * 9.80665 + 1e-6,
+  'tyre grip should cap lateral acceleration');
 
 const pov = { heading: 90, pitch: 0 };
 const zooms = [];
