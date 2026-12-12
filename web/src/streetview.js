@@ -55,10 +55,17 @@ export class StreetView {
     const g = window.google.maps, here = { lat, lng: lon };
     if (!this.svc) this.svc = new g.StreetViewService();
     if (!this.map) {
-      this.map = new g.Map(this.el.map, { center: here, zoom: 17, disableDefaultUI: true, gestureHandling: 'greedy', clickableIcons: false });
+      this.map = new g.Map(this.el.map, { center: here, zoom: 17, disableDefaultUI: true, gestureHandling: 'greedy', clickableIcons: false, keyboardShortcuts: false, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
       new g.StreetViewCoverageLayer().setMap(this.map);
-      this.marker = new g.Marker({ map: this.map, position: here, icon: { path: g.SymbolPath.CIRCLE, scale: 7, fillColor: '#1a73e8', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 } });
+      this.marker = new g.Marker({ map: this.map, position: here, icon: { path: g.SymbolPath.CIRCLE, scale: 5, fillColor: '#1a73e8', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 } });
       this.map.addListener('click', (e) => this._pick(e.latLng));
+      // Google Maps can measure a zero/old size when the driving overlay has just opened.
+      // Re-measure after layout, then restore the selected location so the mini-map paints correctly.
+      requestAnimationFrame(() => {
+        if (!this.map || !this.isOpen) return;
+        g.event.trigger(this.map, 'resize');
+        this.map.setCenter(here);
+      });
     } else { this.map.setCenter(here); this.marker.setPosition(here); }
     const r = await this.svc.getPanorama({ location: here, radius: 250, preference: 'nearest', source: 'outdoor' }).catch(() => null);
     if (!r || !r.data || !r.data.location) { this.say('No Street View within 250 m — tap a blue line on the map'); return false; }
