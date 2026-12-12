@@ -91,7 +91,7 @@
 <style>
   #sv { position:fixed; inset:0; z-index:12; background:#000; overflow:hidden; } #sv.hidden { display:none; }
   #svPano { position:absolute; inset:0; width:100%; height:100%; }
-  #svMap { position:absolute; left:max(10px,env(safe-area-inset-left)); bottom:calc(82px + env(safe-area-inset-bottom)); width:clamp(88px,22vw,124px); height:clamp(88px,22vw,124px); z-index:4; border:2px solid rgba(255,255,255,.8); border-radius:10px; overflow:hidden; box-shadow:0 3px 14px rgba(0,0,0,.65); opacity:.92; }
+  #svMap { position:absolute !important; left:max(10px,env(safe-area-inset-left)) !important; right:auto !important; top:auto !important; bottom:calc(72px + env(safe-area-inset-bottom)) !important; width:clamp(72px,19vw,92px) !important; height:clamp(72px,19vw,92px) !important; min-width:72px; min-height:72px; max-width:92px; max-height:92px; z-index:8; box-sizing:border-box; background:#111; border:2px solid rgba(255,255,255,.92); border-radius:9px; overflow:hidden; box-shadow:0 3px 14px rgba(0,0,0,.72); opacity:1; contain:layout paint size; }
   #svMap .gm-style-cc, #svMap button[aria-label*='Keyboard'] { display:none !important; }
   #svBar { position:absolute; top:max(10px, env(safe-area-inset-top)); left:10px; right:66px; display:flex; gap:6px; z-index:3; }
   #svBar input { flex:1; min-width:0; font-size:15px; padding:8px 10px; border-radius:18px; border:0; background:rgba(30,34,40,.82); color:#fff; }
@@ -159,7 +159,7 @@
   <canvas id="garageCanvas"></canvas>
   <div class="garage-info"><div><h2>BMW M3</h2><p>Street View driving · 360° panorama navigation</p><span id="garageStatus">Loading BMW M3…</span></div><button class="btn pri" id="garagePlay">PLAY →</button></div>
 </div></div>
-<div id="sv" class="hidden"><div id="svPano"></div><div id="svMap"></div><div id="svMsg"></div>
+<div id="sv" class="hidden"><div id="svPano"></div><div id="svMap" aria-label="Mini map and Street View coverage"></div><div id="svMsg"></div>
   <div id="svBar"><input id="svIn" placeholder="lat, lon  (paste from Google Maps)" autocomplete="off" spellcheck="false"><button id="svGoTo">Go</button></div>
   <button id="svX">✕</button><button id="svView">VIEW: COCKPIT</button><button id="svDrop" class="hidden">🚶 Drop me here</button><div id="svDash">0 km/h</div><div id="svControls"><button id="svLeft">STEER ◀</button><button id="svRight">STEER ▶</button><button id="svBrake">BRAKE</button><button id="svDrive">ACCEL</button></div></div>
 <div id="pause" class="overlay hidden"><div class="modal"><h2>PAUSED</h2><div class="btns"><button class="btn pri" id="pResume">Resume</button><button class="btn" id="pRestart">Restart</button><button class="btn" id="pLobby">Lobby</button></div></div></div>
