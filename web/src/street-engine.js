@@ -63,8 +63,8 @@ export class StreetDriveEngine {
   _nextCheckpoint(pano) {
     const links = pano.getLinks?.() || [];
     if (!links.length) {
-      this.speed = 0;
-      this.onHud({ speed: this.speed, active: this.active, message: 'End of mapped street' });
+      this.speed = 0; this.throttle = false; this.active = false;
+      this.onHud({ speed: this.speed, active: false, message: 'End of mapped street' });
       return;
     }
     const pov = pano.getPov();
@@ -76,8 +76,8 @@ export class StreetDriveEngine {
     }
     if (best && bestError < 95) pano.setPano(best.pano);
     else {
-      this.speed = 0;
-      this.onHud({ speed: this.speed, active: this.active, message: 'Turn toward a mapped Street View link' });
+      this.speed = 0; this.throttle = false; this.active = false;
+      this.onHud({ speed: this.speed, active: false, message: 'Turn toward a mapped Street View link' });
     }
   }
 
@@ -118,6 +118,6 @@ export class StreetDriveEngine {
       this._nextCheckpoint(pano);
     }
     this.onHud({ speed: this.speed, active: this.active });
-    this.raf = requestAnimationFrame(this._tick);
+    if (this.active) this.raf = requestAnimationFrame(this._tick);
   }
 }
