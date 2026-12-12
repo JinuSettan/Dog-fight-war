@@ -60,7 +60,7 @@ export class StreetCarPhysics {
         ? (this.speedMps / this.wheelbaseM) * Math.tan(this.steeringAngle)
         : 0;
       const gripLimit = this.tyreGrip * 9.80665 / Math.max(this.speedMps, 0.5);
-      yawRate = clamp(yawRate, -gripLimit / Math.max(this.speedMps, 0.5), gripLimit / Math.max(this.speedMps, 0.5));
+      yawRate = clamp(yawRate, -gripLimit, gripLimit);
       this.yawRate = yawRate;
       this.lateralAccel = this.speedMps * yawRate;
       this.headingRad += yawRate * dt;
