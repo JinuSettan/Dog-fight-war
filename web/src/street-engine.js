@@ -146,6 +146,7 @@ export class StreetDriveEngine {
       this.panoChangedListener = pano.addListener?.('pano_changed', () => {
         if (pano.getPano?.() !== link.pano) return;
         this._removePanoListener();
+        pano.setZoom?.(this.zoomPeak);
         this._beginZoomOut(performance.now());
       }) || null;
       pano.setPano(link.pano);
