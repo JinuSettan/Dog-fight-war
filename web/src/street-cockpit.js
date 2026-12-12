@@ -38,6 +38,9 @@ export class StreetCockpit {
     this.active = false;
     this.raf = 0;
     this.lastRender = 0;
+    this.turnAxis = new THREE.Vector3(0, 1, 0);
+    this.chaseOffset = new THREE.Vector3();
+    this.chaseTarget = new THREE.Vector3();
     this._tick = this._tick.bind(this);
     this._resize = this._resize.bind(this);
     window.addEventListener('resize', this._resize);
@@ -95,6 +98,19 @@ export class StreetCockpit {
   _tick(now) {
     this.raf = 0;
     if (!this.active || !this.enabled) return;
+    if (this.model && this.viewMode === 'exterior') {
+      // Gentle repeating left-right steering sweep for the exterior showcase view.
+      const yaw = Math.sin(now * 0.00135) * 0.18;
+      this.model.rotation.y = yaw;
+      this.model.rotation.z = Math.sin(now * 0.00135) * 0.018;
+      this.chaseOffset.set(0, 2.35, -6.8).applyAxisAngle(this.turnAxis, yaw);
+      this.chaseTarget.set(0, 0.78, 0.4).applyAxisAngle(this.turnAxis, yaw);
+      this.camera.position.copy(this.chaseOffset);
+      this.camera.lookAt(this.chaseTarget);
+    } else if (this.model) {
+      this.model.rotation.y = 0;
+      this.model.rotation.z = 0;
+    }
     if (now - this.lastRender >= 1000 / 30) {
       this.renderer.render(this.scene, this.camera);
       this.lastRender = now;
