@@ -779,7 +779,7 @@ $('talkIn').addEventListener('keyup', (e) => e.stopPropagation());
 // ------------------------------------------------------------------------------------------
 const sv = new StreetView({ root: $('sv'), pano: $('svPano'), map: $('svMap'), msg: $('svMsg') }, {
   onChange: () => $('svDrop').classList.toggle('hidden', !G.walk.active),
-  onDriveHud: ({ speed, message }) => { $('svSpeed').textContent = Math.round(speed) + ' km/h'; if (message) sv.say(message); else if (sv.el.msg.textContent === 'End of mapped street' || sv.el.msg.textContent === 'Turn toward a mapped Street View link') sv.say(''); },
+  onDriveHud: ({ speed, message }) => { $('svDash').textContent = Math.round(speed) + ' km/h'; if (message) sv.say(message); else if (sv.el.msg.textContent === 'End of mapped street' || sv.el.msg.textContent === 'Turn toward a mapped Street View link') sv.say(''); },
 });
 function openSV(lat, lon) {
   if (lat == null) {
