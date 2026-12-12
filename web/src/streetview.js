@@ -47,7 +47,6 @@ export class StreetView {
   async open(lat, lon, key) {
     this.isOpen = true; this.el.root.classList.remove('hidden'); this.say('Loading Street View…');
     try { await loadMaps(key); } catch (e) { this.say(e.message); return false; }
-    this.cockpit.open().catch((e) => { console.warn('BMW M3 cockpit unavailable', e); });
     return this.go(lat, lon);
   }
 
@@ -55,6 +54,12 @@ export class StreetView {
     const g = window.google.maps, here = { lat, lng: lon };
     if (!this.svc) this.svc = new g.StreetViewService();
     if (!this.map) {
+      // Keep the map host compact regardless of Google Maps internal sizing.
+      Object.assign(this.el.map.style, {
+        position: 'absolute', left: '10px', right: 'auto', top: 'auto', bottom: '72px',
+        width: '88px', height: '88px', minWidth: '88px', minHeight: '88px',
+        maxWidth: '88px', maxHeight: '88px', zIndex: '8', overflow: 'hidden',
+      });
       this.map = new g.Map(this.el.map, { center: here, zoom: 17, disableDefaultUI: true, gestureHandling: 'greedy', clickableIcons: false, keyboardShortcuts: false, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
       new g.StreetViewCoverageLayer().setMap(this.map);
       this.marker = new g.Marker({ map: this.map, position: here, icon: { path: g.SymbolPath.CIRCLE, scale: 5, fillColor: '#1a73e8', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 } });
@@ -97,7 +102,11 @@ export class StreetView {
   driveStart() { if (!this.pano) return; this.engine.start(); }
   driveStop() { this.engine.stop(); }
   setInput(input) { this.engine.setInput(input); }
-  toggleView() { return this.cockpit.toggleView(); }
+  async toggleCockpit() {
+    if (this.cockpit.active) { this.cockpit.close(); return false; }
+    try { await this.cockpit.open(); return true; }
+    catch (error) { this.say('Cockpit overlay unavailable: ' + (error.message || error)); return false; }
+  }
 
   close() { this.engine.reset(); this.cockpit.close(); this.isOpen = false; this.el.root.classList.add('hidden'); }
 }
