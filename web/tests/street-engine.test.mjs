@@ -42,14 +42,14 @@ for (let i = 0; i < 30; i++) {
 }
 
 assert.ok(engine.speed > 0, 'throttle should increase speed');
-assert.ok(zooms.length > 1, 'driving should update official viewer zoom during the 30 Hz camera animation');
+assert.ok(zooms.length > 1, 'driving should update official viewer zoom during the 120 Hz camera animation');
 assert.ok(zooms.at(-1) > 0, 'camera zoom should increase smoothly with driving speed');
-assert.ok(headings.length >= 30, 'steering should update the camera heading on each 30 Hz simulation step');
+assert.ok(headings.length >= 100, 'steering should update the camera heading on each 120 Hz simulation step');
 assert.ok(pov.heading > 90, 'right steering should rotate the panorama heading');
 
 engine.distance = engine.checkpointMeters;
 engine.last = now;
-now += 1000 / 30;
+now += 1000 / 120;
 engine._tick(now);
 assert.ok(panoIds.includes('next-pano'), 'checkpoint should switch directly to the next panorama');
 assert.ok(zooms.length > 1, 'checkpoint camera should continue using official viewer zoom updates');
