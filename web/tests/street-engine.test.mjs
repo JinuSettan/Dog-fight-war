@@ -22,7 +22,7 @@ engine.setInput({ throttle: true, steer: 1 });
 
 let now = performance.now();
 for (let i = 0; i < 30; i++) {
-  now += 1000 / 30;
+  now += 34;
   engine._tick(now);
 }
 
