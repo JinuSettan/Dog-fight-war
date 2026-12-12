@@ -17,6 +17,7 @@ export class StreetDriveEngine {
     this.raf = 0;
     this.last = 0;
     this.frame = 0;
+    this.accumulator = 0;
     this.checkpointMeters = 12;
     this.maxSpeed = 72;
     this._tick = this._tick.bind(this);
@@ -34,6 +35,7 @@ export class StreetDriveEngine {
     this.active = true;
     this.throttle = true;
     this.last = performance.now();
+    this.accumulator = 0;
     if (!this.raf) this.raf = requestAnimationFrame(this._tick);
   }
 
@@ -84,8 +86,12 @@ export class StreetDriveEngine {
     if (!this.active) return;
     const pano = this.getPanorama();
     if (!pano) { this.reset(); return; }
-    const dt = clamp((now - this.last) / 1000, 0, 0.05);
+    const elapsed = clamp((now - this.last) / 1000, 0, 0.1);
     this.last = now;
+    this.accumulator += elapsed;
+    if (this.accumulator < 1 / 30) { this.raf = requestAnimationFrame(this._tick); return; }
+    const dt = 1 / 30;
+    this.accumulator = Math.max(0, this.accumulator - dt);
 
     if (this.throttle) this.speed += 18 * dt;
     else this.speed -= 3.2 * dt;
