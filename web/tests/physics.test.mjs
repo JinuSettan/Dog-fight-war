@@ -2,6 +2,7 @@
 import { FlightModel } from '../src/physics.js';
 import { AIRCRAFT } from '../src/config.js';
 import { V3 } from '../src/math.js';
+import { aircraftHolderY, GEAR_VISUAL_CLEARANCE_M } from '../src/models.js';
 
 const fmt = (x, n = 1) => Number(x).toFixed(n);
 function run(model, seconds, ctl, log = 0) {
@@ -19,6 +20,17 @@ function run(model, seconds, ctl, log = 0) {
 }
 let fails = 0;
 const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) fails++; };
+
+// The physics origin is preloaded 0.25 m into the gear springs. The rendered GLB
+// must compensate by that same amount so its lowest tyre point is on the runway.
+{
+  const minY = -4.2, scale = 0.5, gearHeight = 2.1;
+  const holderY = aircraftHolderY(minY, scale, gearHeight);
+  const renderedBottomY = minY * scale + holderY;
+  ok(Math.abs(renderedBottomY - (-gearHeight + GEAR_VISUAL_CLEARANCE_M)) < 1e-9,
+    'aircraft model offset preserves the intended tyre/runway clearance');
+  ok(GEAR_VISUAL_CLEARANCE_M === 0.25, 'visual gear offset matches the physics suspension preload');
+}
 
 for (const id of ['f15e', 'mig29', 'a318']) {
   console.log(`\n===== ${id}: takeoff =====`);
