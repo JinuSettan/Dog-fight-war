@@ -1,11 +1,19 @@
 // GLB loading + normalisation: every aircraft ends up with nose = -Z, up = +Y, origin = CG,
-// scaled to its real length, wheels touching y = -gearHeight.
+// scaled to its real length. Physics keeps a 0.25 m suspension preload; lift the rendered
+// model by the same amount so the visible tyre bottoms meet the runway instead of clipping.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { AIRCRAFT } from './config.js';
 
 const loader = new GLTFLoader();
 const cache = new Map();
+
+export const GEAR_VISUAL_CLEARANCE_M = 0.25;
+
+/** Vertical holder offset that keeps the visible lowest gear point above the physics preload. */
+export function aircraftHolderY(boxMinY, scale, gearHeight) {
+  return -boxMinY * scale - gearHeight + GEAR_VISUAL_CLEARANCE_M;
+}
 
 function base(path) { return (import.meta.env?.BASE_URL ?? './') + path; }
 
@@ -49,7 +57,7 @@ export async function createAircraft(id) {
   if (cfg.noseAxis === '+x') pivot.rotation.y = Math.PI / 2;
   else if (cfg.noseAxis === '+z') pivot.rotation.y = Math.PI;
   else if (cfg.noseAxis === '-x') pivot.rotation.y = -Math.PI / 2;
-  else if (cfg.noseAxis === 'yaw') pivot.rotation.y = cfg.noseYaw || 0;      // arbitrary angle (the B-2 model is turned about 73 deg)
+  else if (cfg.noseAxis === 'yaw') pivot.rotation.y = cfg.noseYaw || 0;
   pivot.updateMatrixWorld(true);
 
   // 2. measure (ignore far-away helper geometry by using the whole box)
@@ -62,8 +70,9 @@ export async function createAircraft(id) {
   const holder = new THREE.Group();
   holder.add(pivot);
   holder.scale.setScalar(s);
-  // centre in X/Z, wheels at -gearHeight in Y
-  holder.position.set(-center.x * s, -box.min.y * s - cfg.gearHeight, -center.z * s);
+  // Physics wheel springs settle 0.25 m into their suspension travel. Keep that
+  // compression in the physics body, but compensate visually so tyres sit on the surface.
+  holder.position.set(-center.x * s, aircraftHolderY(box.min.y, s, cfg.gearHeight), -center.z * s);
   root.add(holder);
 
   // gear visibility: nodes named *landingOn*/*LandingOpen* are the extended gear, *landingOff*/*Closed* retracted
@@ -86,7 +95,7 @@ export async function createAircraft(id) {
   if (cfg.hasAB) {
     const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
     const cone = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1, 12, 1, true), flameMat);
-    cone.rotation.x = -Math.PI / 2;            // cone tip toward -Z initially; flip so tip points back (+Z)
+    cone.rotation.x = -Math.PI / 2;
     cone.rotation.x = Math.PI / 2;
     const engines = id === 'mig29' || id === 'mig35' || id === 'f15e' || id === 'eagle' ? [-1, 1] : [0];
     const flames = engines.map((sx) => {
@@ -116,11 +125,11 @@ export async function createRunway(lengthM) {
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   const root = new THREE.Group();
-  const s = lengthM / size.z;                       // long axis along Z
+  const s = lengthM / size.z;
   raw.position.set(-center.x, -box.max.y, -center.z);
   const sc = new THREE.Group();
   sc.add(raw);
-  sc.scale.set(Math.min(s, 0.55), 1, s);              // keep width realistic (~45-60 m)
+  sc.scale.set(Math.min(s, 0.55), 1, s);
   root.add(sc);
   raw.traverse((o) => {
     if (o.isMesh) {
